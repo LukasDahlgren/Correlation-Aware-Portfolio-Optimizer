@@ -6,7 +6,33 @@ See [README.md](README.md) for a short introduction and setup instructions.
 
 Explore how stocks move together, construct diversified portfolios, and test whether their estimated risk benefits survive on later, unseen data after trading costs.
 
-**Status:** initial Python/C++ setup is available. Portfolio research and simulation are not implemented yet; later sections describe the intended system.
+**Status:** Yahoo Finance downloads, verified snapshot loading, and daily return calculation are implemented. Correlation/covariance estimation, optimization and simulation remain planned. The sections below describe the intended system unless explicitly marked as available.
+
+## Current progress and next task
+
+Last implementation checkpoint: `1d6c9fc` (2026-10-21), with 71 Python tests passing and Ruff lint/format checks passing. Recheck the current code and rerun checks when continuing; this checkpoint is historical evidence, not a guarantee about later changes.
+
+| Implemented | Owning code |
+|---|---|
+| CLI parser construction and command-handler dispatch | `src/portfolio_lab/cli.py`, `src/portfolio_lab/commands/` |
+| Yahoo daily downloads, calendar/currency validation and snapshots with provenance/checksums | `src/portfolio_lab/data.py` |
+| Verified snapshot loading and decimal daily returns, without filling gaps or reapplying dividends | `src/portfolio_lab/preparation.py` |
+| Offline tests for the CLI, downloads and preparation | `tests/test_cli.py`, `tests/test_data.py`, `tests/test_preparation.py` |
+
+Usage is documented in [README.md](README.md) and [docs/market-data.md](docs/market-data.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
+
+**Next task: correlation and covariance from the prepared return table.** Add a focused Python statistics module (proposed: `src/portfolio_lab/statistics.py`) with:
+
+1. Pearson correlation of daily returns.
+2. Sample covariance as a diagnostic and Ledoit–Wolf shrinkage covariance as the main estimator.
+3. Validation of complete, finite input observations and matrix dimensions, labels, symmetry, positive variances and eigenvalues within documented numerical tolerance; expose the covariance condition number. Reject zero-variance assets explicitly.
+4. Offline tests using small synthetic matrices with known results. Preserve asset order and reject missing values rather than performing pairwise deletion.
+
+Use only the supplied chronological training window for estimation. Daily covariance remains in daily units. This next task builds the statistical API; plotting, optimization, scheduling and new CLI commands follow separately. Section 5 defines the methods, and section 12 lists the broader test requirements.
+
+**Accepted development scope:** Yahoo Finance, a declared fixed universe, one calendar/currency, and survivorship/selection bias accepted and labelled. Keep downloaded data out of Git. Permanent asset IDs, point-in-time membership and delisting treatment are still future work.
+
+For a new agent: read `AGENTS.md`, this progress section and the relevant methodology sections, then inspect the owning modules and tests before changing code. The milestone table in section 11 is the broader roadmap; partial data-preparation work does not mean its full simulation milestones are complete.
 
 ## Getting started (available now)
 
@@ -26,9 +52,9 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-`uv sync` creates the local `.venv` and installs NumPy, pandas, SciPy, scikit-learn, and matplotlib, plus pytest and Ruff for development. `uv.lock` records the resolved versions; commit it when updating dependencies. To add a dependency, use `uv add PACKAGE` (or `uv add --dev PACKAGE` for development tools).
+`uv sync` creates the local `.venv` and installs NumPy, pandas, SciPy, scikit-learn, matplotlib, yfinance, and exchange-calendars, plus pytest and Ruff for development. `uv.lock` records the resolved versions; commit it when updating dependencies. To add a dependency, use `uv add PACKAGE` (or `uv add --dev PACKAGE` for development tools).
 
-The Python package lives in `src/portfolio_lab/`, and the C++ executable starts in `cpp/src/main.cpp`. Both CLIs currently support help and version output only. C++ parsing and test libraries will be added when the engine needs them. Keep local market data in `data/` and generated run bundles in `runs/`; both are ignored by Git, along with environments, builds, and credentials. Offline test fixtures belong in `tests/fixtures/` so they can be committed.
+The Python package lives in `src/portfolio_lab/`, and the C++ executable starts in `cpp/src/main.cpp`. The Python CLI supports `download`, help and version output; the preparation API is used directly from Python. The C++ CLI supports help and version output only. C++ parsing and test libraries will be added when the engine needs them. Keep local market data in `data/` and generated run bundles in `runs/`; both are ignored by Git, along with environments, builds, and credentials. Offline test fixtures belong in `tests/fixtures/` so they can be committed.
 
 ## 1. Project idea
 

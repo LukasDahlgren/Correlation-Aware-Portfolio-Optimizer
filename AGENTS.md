@@ -39,6 +39,12 @@ quality goal.
   code before implementing a change. The project plan describes both the current
   scaffold and planned functionality; do not assume planned commands or modules
   already exist.
+- Keep the "Current progress and next task" section of `PROJECT_PLAN.md` current
+  as part of every task. Before finishing, update completed work, remaining work,
+  blockers, verification results and the next concrete task when they change.
+  Clearly distinguish implemented, verified functionality from planned work.
+  Update `README.md` and relevant usage docs when available functionality changes,
+  so another agent can continue from the repository without relying on chat history.
 - Python 3.13 code lives in `src/portfolio_lab/`; Python tests live in `tests/`.
   Use type hints for new functions and follow the existing Ruff configuration.
 - C++17 code currently starts in `cpp/src/main.cpp` and builds through the root
