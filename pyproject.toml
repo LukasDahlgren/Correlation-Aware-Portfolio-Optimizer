@@ -9,11 +9,13 @@ description = "Correlation-aware portfolio research with a C++ simulation engine
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "exchange-calendars>=4.13.2",
     "matplotlib",
     "numpy",
     "pandas",
     "scikit-learn",
     "scipy",
+    "yfinance>=1.7.0",
 ]
 
 [project.scripts]

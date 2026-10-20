@@ -1,0 +1,57 @@
+# Yahoo Finance development data
+
+Install the locked dependencies with `uv sync --locked`. The `download` command
+uses yfinance without an API key:
+
+```bash
+uv run portfolio-lab download \
+  --tickers AAPL MSFT \
+  --start 2015-01-01 --end 2025-01-01 \
+  --currency USD --calendar XNYS \
+  --output data/yahoo/us-development
+```
+
+Start is inclusive; end is exclusive. Request historical, completed sessions.
+Choose your own symbols and dates. `--output` must name a new directory; existing
+snapshots are never overwritten. Omit it to create a timestamped directory under
+`data/yahoo/`. Local data is ignored by Git.
+
+`XNYS` is the shared US equity session schedule used in this example. For
+Stockholm stocks, use Yahoo's Stockholm symbols, `--currency SEK` and
+`--calendar XSTO`. The calendar is an explicit user choice, not inferred exchange
+membership. Each symbol's Yahoo currency must match the declared currency.
+
+## Snapshot contents
+
+- `raw/001.csv`, etc.: each unmodified yfinance daily-history response serialized
+  as CSV, retaining adjusted close, dividends and splits. These are library
+  responses, not original Yahoo HTTP payloads or guaranteed as-traded OHLC.
+- `adjusted_close.csv`: sorted daily adjusted prices, with exchange-local session
+  dates and Yahoo symbols as columns. Permanent research asset IDs and return
+  generation belong to later preparation work.
+- `metadata.json`: requested symbols and dates, retrieval time in UTC, currency,
+  calendar, Yahoo metadata, adjustment convention, dependency versions, accepted
+  bias and SHA-256 file checksums. This is written last: a directory without this
+  file is incomplete and must not be used.
+
+The downloader disables automatic OHLC adjustment and price repair. It retains
+Yahoo's `Adj Close` and rejects empty responses, missing adjusted prices,
+duplicate dates, non-finite/nonpositive prices, currency mismatches, and missing
+or unexpected sessions against the declared calendar. It never fills gaps or
+silently drops a ticker. Tests use artificial provider responses and run offline.
+
+Use adjusted-price ratios for subsequent total returns. Do not add dividends a
+second time. Yahoo can revise historical data, so reuse a completed snapshot for
+reproducible experiments.
+
+## Accepted development limits
+
+Using a fixed list of today's stocks accepts survivorship and selection bias.
+Each snapshot records this as a **fixed-universe demonstration**. More history
+and local snapshots do not remove that bias. Do not select or remove assets
+based on their later performance or missing data. Historical-universe research,
+delisting handling and permanent security identifiers remain future work.
+
+The [yfinance documentation](https://ranaroussi.github.io/yfinance/) describes the
+unofficial integration and personal-use scope. Keep downloaded data out of Git
+and use synthetic or redistributable fixtures for public demonstrations.
