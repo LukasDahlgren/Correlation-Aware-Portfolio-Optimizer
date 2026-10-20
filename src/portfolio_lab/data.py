@@ -2,14 +2,15 @@
 
 import hashlib
 import json
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from importlib.metadata import version
 from pathlib import Path
 
-import exchange_calendars
 import numpy as np
 import pandas as pd
 import yfinance as yf
+
+from portfolio_lab.calendar import trading_sessions
 
 
 def _adjusted_close(
@@ -38,8 +39,12 @@ def _adjusted_close(
             f"{missing.strftime('%Y-%m-%d').tolist()[:5]}, unexpected sessions "
             f"{unexpected.strftime('%Y-%m-%d').tolist()[:5]}"
         )
-    if not pd.api.types.is_numeric_dtype(prices):
-        raise ValueError(f"{symbol}: adjusted prices must be numeric")
+    if (
+        not pd.api.types.is_numeric_dtype(prices)
+        or pd.api.types.is_bool_dtype(prices)
+        or pd.api.types.is_complex_dtype(prices)
+    ):
+        raise ValueError(f"{symbol}: adjusted prices must be real numeric values")
     if not np.isfinite(prices.to_numpy()).all() or (prices <= 0).any():
         raise ValueError(f"{symbol}: adjusted prices must be finite and positive")
     return prices.rename(symbol)
@@ -72,17 +77,7 @@ def download_yahoo_snapshot(
     if not currency:
         raise ValueError("Specify the expected price currency")
 
-    try:
-        # Include padding so holiday/weekend boundaries are valid calendar bounds.
-        market_calendar = exchange_calendars.get_calendar(
-            calendar, start=start - timedelta(days=7), end=end + timedelta(days=7)
-        )
-    except Exception as error:
-        raise ValueError(f"Cannot load calendar {calendar}: {error}") from error
-    all_sessions = market_calendar.sessions
-    sessions = all_sessions[(all_sessions >= str(start)) & (all_sessions < str(end))]
-    if sessions.empty:
-        raise ValueError("The requested range contains no trading sessions")
+    sessions = trading_sessions(start, end, calendar)
 
     retrieved_at = datetime.now(UTC).isoformat()
     histories: list[pd.DataFrame] = []

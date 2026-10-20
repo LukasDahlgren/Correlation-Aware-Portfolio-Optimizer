@@ -304,6 +304,20 @@ def test_non_numeric_prices_are_rejected(prices):
         calculate_returns(prices, calendar="XNYS")
 
 
+def test_boolean_prices_are_rejected(prices):
+    prices["AAA"] = [True, True, True]
+
+    with pytest.raises(ValueError, match="AAA: prices must be real numeric"):
+        calculate_returns(prices, calendar="XNYS")
+
+
+def test_complex_prices_are_rejected(prices):
+    prices["AAA"] = [100 + 1j, 102 + 1j, 103 + 1j]
+
+    with pytest.raises(ValueError, match="AAA: prices must be real numeric"):
+        calculate_returns(prices, calendar="XNYS")
+
+
 def test_duplicate_price_columns_are_rejected(prices):
     prices.columns = ["AAA", "AAA"]
 

@@ -137,6 +137,33 @@ def test_invalid_adjusted_prices_are_rejected(tmp_path, yahoo, price):
         save_snapshot(tmp_path)
 
 
+def test_boolean_adjusted_prices_are_rejected_before_saving(tmp_path, yahoo):
+    yahoo.history["Adj Close"] = [True, True, True]
+
+    with pytest.raises(ValueError, match="AAA: adjusted prices must be real numeric"):
+        save_snapshot(tmp_path)
+
+    assert not (tmp_path / "snapshot").exists()
+
+
+def test_complex_adjusted_prices_are_rejected_before_saving(tmp_path, yahoo):
+    yahoo.history["Adj Close"] = [90 + 1j, 91 + 1j, 92 + 1j]
+
+    with pytest.raises(ValueError, match="AAA: adjusted prices must be real numeric"):
+        save_snapshot(tmp_path)
+
+    assert not (tmp_path / "snapshot").exists()
+
+
+def test_non_numeric_adjusted_prices_are_rejected_before_saving(tmp_path, yahoo):
+    yahoo.history["Adj Close"] = ["90", "bad", "92"]
+
+    with pytest.raises(ValueError, match="AAA: adjusted prices must be real numeric"):
+        save_snapshot(tmp_path)
+
+    assert not (tmp_path / "snapshot").exists()
+
+
 def test_empty_response_is_rejected(tmp_path, yahoo):
     yahoo.ticker.history.return_value = pd.DataFrame()
 

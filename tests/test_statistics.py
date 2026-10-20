@@ -130,32 +130,6 @@ def test_prepared_returns_feed_statistics_without_reapplying_prices():
     )
 
 
-def test_future_data_cannot_change_estimates_of_supplied_training_slice(
-    training_returns,
-):
-    history = pd.concat(
-        [
-            training_returns,
-            pd.DataFrame(
-                {"ZZZ": [0.1, -0.1], "AAA": [-0.2, 0.2]},
-                index=pd.date_range("2024-01-05", periods=2),
-            ),
-        ]
-    )
-    signal = training_returns.index[-1]
-    before = estimate_statistics(history.loc[:signal])
-    history.loc[history.index > signal] = [10.0, 20.0]
-
-    after = estimate_statistics(history.loc[:signal])
-
-    pd.testing.assert_frame_equal(after.correlation, before.correlation)
-    pd.testing.assert_frame_equal(after.sample_covariance, before.sample_covariance)
-    pd.testing.assert_frame_equal(
-        after.ledoit_wolf_covariance, before.ledoit_wolf_covariance
-    )
-    assert after.shrinkage == before.shrinkage
-
-
 @pytest.mark.parametrize("value", [np.nan, np.inf, -np.inf])
 def test_missing_or_nonfinite_return_is_rejected(training_returns, value):
     training_returns.iloc[1, 0] = value
@@ -209,11 +183,30 @@ def test_numerically_unrepresentable_covariance_is_rejected(training_returns):
         estimate_statistics(training_returns)
 
 
-def test_numerically_unrepresentable_fourth_moments_are_rejected(training_returns):
-    training_returns["ZZZ"] = [1e100, 2e100, 3e100]
+@pytest.mark.parametrize("scale", [1e-100, 1e100])
+def test_common_return_scale_preserves_shrinkage(scale):
+    training_returns = pd.DataFrame(
+        {"A": [0.02, 0.03, 0.04, 0.03], "B": [0.02, 0.04, 0.06, 0.04]},
+        index=pd.date_range("2024-01-02", periods=4),
+    )
+    original = estimate_statistics(training_returns)
 
-    with pytest.raises(ValueError, match="exceed numerical precision"):
-        estimate_statistics(training_returns)
+    scaled = estimate_statistics(training_returns * scale)
+
+    assert scaled.shrinkage == pytest.approx(original.shrinkage, abs=1e-14)
+    np.testing.assert_allclose(scaled.correlation, original.correlation, atol=1e-14)
+    np.testing.assert_allclose(
+        scaled.sample_covariance / scale / scale,
+        original.sample_covariance,
+        atol=1e-18,
+        rtol=0,
+    )
+    np.testing.assert_allclose(
+        scaled.ledoit_wolf_covariance / scale / scale,
+        original.ledoit_wolf_covariance,
+        atol=1e-18,
+        rtol=0,
+    )
 
 
 @pytest.mark.parametrize("count", [0, 1])

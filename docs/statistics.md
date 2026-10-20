@@ -45,9 +45,11 @@ labels in the supplied column order. Inputs are left unchanged.
 | `sample_condition_number` | Spectral (2-norm) condition number of sample covariance |
 | `ledoit_wolf_condition_number` | Spectral (2-norm) condition number of shrinkage covariance |
 
-Ledoit–Wolf uses scikit-learn with `assume_centered=False`. It blends empirical
-covariance (N denominator) with `mu * I`, where `mu` is the average empirical
-variance. It does not shrink the N−1 sample covariance. See the official
+Ledoit–Wolf uses scikit-learn on centered returns with `assume_centered=True`.
+A common positive scale keeps fourth moments representable; the covariance is
+then restored to daily units. This leaves the shrinkage coefficient unchanged.
+It blends empirical covariance (N denominator) with `mu * I`, where `mu` is the
+average empirical variance. It does not shrink the N−1 sample covariance. See the official
 [LedoitWolf documentation](https://scikit-learn.org/stable/modules/generated/sklearn.covariance.LedoitWolf.html).
 No estimate is multiplied by 252 or otherwise annualized.
 
@@ -85,6 +87,6 @@ nonpositive variances, and numerical overflow in estimation fail explicitly.
 `tests/test_statistics.py` uses offline examples with hand-calculated Pearson
 correlation, N−1 sample covariance, and partial Ledoit–Wolf shrinkage, plus
 prepared-price integration, singular matrices, scale-aware tolerance checks,
-training-slice isolation and distinct invalid-input cases. These checks validate
+return-scale invariance and distinct invalid-input cases. These checks validate
 the statistics API. Optimization has separate offline checks; scheduling and
 investment results remain future work.

@@ -10,9 +10,10 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-import exchange_calendars
 import numpy as np
 import pandas as pd
+
+from portfolio_lab.calendar import trading_sessions
 
 
 @dataclass(frozen=True)
@@ -21,23 +22,6 @@ class PriceSnapshot:
 
     prices: pd.DataFrame
     metadata: dict[str, Any]
-
-
-def _trading_sessions(start: date, end: date, calendar: str) -> pd.DatetimeIndex:
-    """Return expected session labels in [start, end), including holiday edges."""
-    if start >= end:
-        raise ValueError("Start date must be before the exclusive end date")
-    try:
-        market_calendar = exchange_calendars.get_calendar(
-            calendar, start=start - timedelta(days=7), end=end + timedelta(days=7)
-        )
-    except Exception as error:
-        raise ValueError(f"Cannot load calendar {calendar}: {error}") from error
-    all_sessions = market_calendar.sessions
-    sessions = all_sessions[(all_sessions >= str(start)) & (all_sessions < str(end))]
-    if sessions.empty:
-        raise ValueError("The requested range contains no trading sessions")
-    return sessions
 
 
 def _validate_prices(prices: pd.DataFrame) -> pd.DataFrame:
@@ -124,7 +108,7 @@ def load_yahoo_snapshot(directory: Path) -> PriceSnapshot:
         end = date.fromisoformat(request["end_exclusive"])
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError("Snapshot request dates must be valid ISO dates") from error
-    sessions = _trading_sessions(start, end, metadata["calendar"])
+    sessions = trading_sessions(start, end, metadata["calendar"])
 
     assets = metadata.get("assets")
     if not isinstance(assets, list) or not assets:
@@ -196,7 +180,7 @@ def calculate_returns(prices: pd.DataFrame, *, calendar: str) -> pd.DataFrame:
     prices = _validate_prices(prices)
     start = prices.index[0].date()
     end = prices.index[-1].date() + timedelta(days=1)
-    _validate_sessions(prices, _trading_sessions(start, end, calendar))
+    _validate_sessions(prices, trading_sessions(start, end, calendar))
     if len(prices) < 2:
         raise ValueError(
             "At least two price sessions are required to calculate returns"

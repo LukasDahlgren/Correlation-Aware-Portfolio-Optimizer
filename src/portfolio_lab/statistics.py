@@ -142,7 +142,14 @@ def estimate_statistics(training_returns: pd.DataFrame) -> ReturnStatistics:
             standard_deviations = np.sqrt(np.diag(sample_values))
             correlation_values = sample_values / standard_deviations[:, None]
             correlation_values = correlation_values / standard_deviations[None, :]
-            shrunk_values, shrinkage = ledoit_wolf(values, assume_centered=False)
+            # Shrinkage depends on fourth moments. A common scale keeps those
+            # moments representable without changing the mixing coefficient.
+            return_scale = float(np.abs(centered).max())
+            normalized_returns = centered / return_scale
+            normalized_covariance, shrinkage = ledoit_wolf(
+                normalized_returns, assume_centered=True
+            )
+            shrunk_values = normalized_covariance * return_scale * return_scale
     except FloatingPointError as error:
         raise ValueError(
             f"Return statistics exceed numerical precision: {error}"
