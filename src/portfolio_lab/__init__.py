@@ -1,1 +1,1 @@
-"""Portfolio research package; research methods are not implemented yet."""
+"""Portfolio data preparation and training-window risk statistics."""

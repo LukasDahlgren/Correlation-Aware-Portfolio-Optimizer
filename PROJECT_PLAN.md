@@ -6,29 +6,33 @@ See [README.md](README.md) for a short introduction and setup instructions.
 
 Explore how stocks move together, construct diversified portfolios, and test whether their estimated risk benefits survive on later, unseen data after trading costs.
 
-**Status:** Yahoo Finance downloads, verified snapshot loading, and daily return calculation are implemented. Correlation/covariance estimation, optimization and simulation remain planned. The sections below describe the intended system unless explicitly marked as available.
+**Status:** Yahoo Finance downloads, verified snapshot loading, daily return calculation, and training-window correlation/covariance estimation are implemented. Optimization, scheduling, reporting and simulation remain planned. The sections below describe the intended system unless explicitly marked as available.
 
 ## Current progress and next task
 
-Last implementation checkpoint: `1d6c9fc` (2026-10-21), with 71 Python tests passing and Ruff lint/format checks passing. Recheck the current code and rerun checks when continuing; this checkpoint is historical evidence, not a guarantee about later changes.
+Last verified implementation: 2026-10-21, working-tree changes based on `3b67c41`, with 120 Python tests passing (49 statistics tests) and Ruff lint/format checks passing. The locked environment was checked with `uv sync --locked`; no dependencies changed. Recheck the current code and rerun checks when continuing; this checkpoint is historical evidence, not a guarantee about later changes.
 
 | Implemented | Owning code |
 |---|---|
 | CLI parser construction and command-handler dispatch | `src/portfolio_lab/cli.py`, `src/portfolio_lab/commands/` |
 | Yahoo daily downloads, calendar/currency validation and snapshots with provenance/checksums | `src/portfolio_lab/data.py` |
 | Verified snapshot loading and decimal daily returns, without filling gaps or reapplying dividends | `src/portfolio_lab/preparation.py` |
-| Offline tests for the CLI, downloads and preparation | `tests/test_cli.py`, `tests/test_data.py`, `tests/test_preparation.py` |
+| Training-window Pearson correlation, N−1 sample covariance, Ledoit–Wolf covariance and shrinkage coefficient, with preserved asset order and daily units | `src/portfolio_lab/statistics.py` |
+| Complete-input and labelled-matrix validation, scale-aware symmetry/eigenvalue checks, zero-variance rejection and covariance condition numbers | `src/portfolio_lab/statistics.py` |
+| Offline tests for the CLI, downloads, preparation and hand-calculated statistics | `tests/test_cli.py`, `tests/test_data.py`, `tests/test_preparation.py`, `tests/test_statistics.py` |
 
-Usage is documented in [README.md](README.md) and [docs/market-data.md](docs/market-data.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
+Usage is documented in [README.md](README.md), [docs/market-data.md](docs/market-data.md) and [docs/statistics.md](docs/statistics.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
 
-**Next task: correlation and covariance from the prepared return table.** Add a focused Python statistics module (proposed: `src/portfolio_lab/statistics.py`) with:
+**Completed statistics task:** `estimate_statistics(training_returns)` uses only the supplied chronological return window. Sample covariance uses N−1; Ledoit–Wolf uses scikit-learn's centered N-denominator empirical covariance. `validate_covariance` checks labelled matrices and returns the 2-norm condition number. Symmetry errors and negative eigenvalues are tolerated only up to `1e-10 * max(diagonal variance)`; no matrix repair is performed. Singular sample covariance is accepted as a diagnostic, with infinite or very large finite condition numbers. Tests cover known Pearson/sample results, independently hand-calculated partial shrinkage, preparation integration, training-slice isolation, singular inputs and distinct validation failures.
 
-1. Pearson correlation of daily returns.
-2. Sample covariance as a diagnostic and Ledoit–Wolf shrinkage covariance as the main estimator.
-3. Validation of complete, finite input observations and matrix dimensions, labels, symmetry, positive variances and eigenvalues within documented numerical tolerance; expose the covariance condition number. Reject zero-variance assets explicitly.
-4. Offline tests using small synthetic matrices with known results. Preserve asset order and reject missing values rather than performing pairwise deletion.
+**Next task: constrained minimum-variance optimization from a labelled covariance matrix.** Add a focused Python optimization module (proposed: `src/portfolio_lab/optimization.py`) with:
 
-Use only the supplied chronological training window for estimation. Daily covariance remains in daily units. This next task builds the statistical API; plotting, optimization, scheduling and new CLI commands follow separately. Section 5 defines the methods, and section 12 lists the broader test requirements.
+1. Long-only fully invested minimum variance using SciPy SLSQP, an explicit gradient, a scaled objective and configurable weight cap. Reject infeasible caps before solving.
+2. Reuse covariance validation, preserve asset order and independently validate finite solver weights, budget and bounds within `1e-8`. Do not clip or renormalize failed results, and do not silently substitute a fallback.
+3. Return solver diagnostics, daily portfolio variance, iteration count and constraint residuals. Keep the pure API independent of dates and file I/O; the later scheduler/run bundle will attach dates and input hashes.
+4. Offline hand-calculated tests: diagonal covariance gives inverse-variance weights with inactive bounds; symmetric equal-risk assets give equal weights; active caps, infeasibility and solver failures are handled explicitly.
+
+**Remaining work and blockers:** no known blocker for the next API task. The statistics API does not enforce a 252-return history or exchange-calendar completeness; callers must select an observed training window from prepared data. Optimization, calendar-aware scheduling, plotting, versioned run bundles, Python reference replay, C++ accounting and new CLI commands remain unimplemented. Section 5 defines the methods, and section 12 lists the broader test requirements. C++ was unchanged in the statistics task; Python tests, Ruff and diff inspection were the relevant checks.
 
 **Accepted development scope:** Yahoo Finance, a declared fixed universe, one calendar/currency, and survivorship/selection bias accepted and labelled. Keep downloaded data out of Git. Permanent asset IDs, point-in-time membership and delisting treatment are still future work.
 
@@ -54,7 +58,7 @@ ctest --test-dir build --output-on-failure
 
 `uv sync` creates the local `.venv` and installs NumPy, pandas, SciPy, scikit-learn, matplotlib, yfinance, and exchange-calendars, plus pytest and Ruff for development. `uv.lock` records the resolved versions; commit it when updating dependencies. To add a dependency, use `uv add PACKAGE` (or `uv add --dev PACKAGE` for development tools).
 
-The Python package lives in `src/portfolio_lab/`, and the C++ executable starts in `cpp/src/main.cpp`. The Python CLI supports `download`, help and version output; the preparation API is used directly from Python. The C++ CLI supports help and version output only. C++ parsing and test libraries will be added when the engine needs them. Keep local market data in `data/` and generated run bundles in `runs/`; both are ignored by Git, along with environments, builds, and credentials. Offline test fixtures belong in `tests/fixtures/` so they can be committed.
+The Python package lives in `src/portfolio_lab/`, and the C++ executable starts in `cpp/src/main.cpp`. The Python CLI supports `download`, help and version output; the preparation and statistics APIs are used directly from Python. The C++ CLI supports help and version output only. C++ parsing and test libraries will be added when the engine needs them. Keep local market data in `data/` and generated run bundles in `runs/`; both are ignored by Git, along with environments, builds, and credentials. Offline test fixtures belong in `tests/fixtures/` so they can be committed.
 
 ## 1. Project idea
 
@@ -181,13 +185,13 @@ A universe chosen from today's surviving companies has survivorship and selectio
 
 ### Correlation analysis
 
-Start with Pearson correlation of daily returns over the training window. Produce a heatmap, rolling correlations for selected pairs, and a table of low-correlation pairs with their individual volatilities.
+Pearson correlation of daily returns over a supplied training window is available through the statistics API. Heatmaps, rolling correlations for selected pairs, and a table of low-correlation pairs with their individual volatilities remain planned.
 
 Pair rankings are exploratory outputs, not an extra selection stage in the MVP. The optimizer uses the whole declared universe. If pair or subset selection is introduced later, rerun that selection inside every training window and validate the entire selection procedure out of sample.
 
 ### Covariance estimation
 
-Implement sample covariance as a transparent diagnostic and **Ledoit–Wolf shrinkage** as the main estimator. Shrinkage blends sample covariance with a structured target to improve conditioning. The official [LedoitWolf documentation](https://scikit-learn.org/stable/modules/generated/sklearn.covariance.LedoitWolf.html) defines the estimator and its shrinkage formula.
+The statistics API implements sample covariance as a transparent diagnostic and **Ledoit–Wolf shrinkage** as the main estimator. Sample covariance uses N−1; shrinkage blends N-denominator empirical covariance with a scaled identity target. The official [LedoitWolf documentation](https://scikit-learn.org/stable/modules/generated/sklearn.covariance.LedoitWolf.html) defines the estimator and its shrinkage formula. See [docs/statistics.md](docs/statistics.md) for the available API and numerical validation policy.
 
 All estimates use training data only. Check dimensions, finite values, symmetry, diagonal variances, and eigenvalues within numerical tolerance. Log the condition number. A zero-variance asset or materially indefinite covariance matrix requires an explicit error or documented policy, not an unnoticed repair.
 

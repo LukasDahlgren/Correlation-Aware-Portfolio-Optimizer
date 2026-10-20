@@ -7,9 +7,9 @@ Python will handle data preparation, statistics, optimization, and reports. C++1
 will simulate holdings, rebalancing, and transaction costs.
 
 **Status:** the Python CLI supports Yahoo Finance downloads, help and version
-output. A Python preparation API loads verified snapshots and calculates daily
-returns. The C++ CLI supports help and version output; portfolio optimization
-and simulation are not implemented yet.
+output. Python APIs load verified snapshots, calculate daily returns and estimate
+training-window correlations and covariance. The C++ CLI supports help and
+version output; portfolio optimization and simulation are not implemented yet.
 
 ## Getting started
 
@@ -59,6 +59,30 @@ Replace the path with the directory printed by your download. The loader checks
 metadata, all source-file checksums and the complete requested trading calendar.
 Returns are decimals: `0.02` means 2%. The first price establishes the initial
 valuation, so N price sessions produce N − 1 return rows.
+
+## Estimate training-window statistics
+
+Using the prepared `returns` table above, explicitly select observations available
+at a signal close:
+
+```python
+from portfolio_lab.statistics import estimate_statistics
+
+training_returns = returns.loc[:"2024-01-31"]
+statistics = estimate_statistics(training_returns)
+print(statistics.correlation)
+print(statistics.sample_covariance)
+print(statistics.ledoit_wolf_covariance)
+print(statistics.ledoit_wolf_condition_number)
+```
+
+This short example needs at least two return rows and nonconstant assets. The
+planned strategy will require 252 training returns. Estimates preserve asset
+order and daily units; missing or nonfinite values fail explicitly. Sample
+covariance uses N−1, while Ledoit–Wolf shrinks the N-denominator empirical
+covariance. See [docs/statistics.md](docs/statistics.md) for validation rules,
+numerical tolerances and conditioning diagnostics. Window scheduling and
+optimization are not implemented yet.
 
 ## Development checks
 
