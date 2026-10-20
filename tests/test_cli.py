@@ -29,7 +29,9 @@ def test_unimplemented_command_is_rejected(capsys):
 
 def test_download_command_passes_explicit_request(monkeypatch, tmp_path, capsys):
     downloader = Mock()
-    monkeypatch.setattr("portfolio_lab.cli.download_yahoo_snapshot", downloader)
+    monkeypatch.setattr(
+        "portfolio_lab.commands.download.download_yahoo_snapshot", downloader
+    )
     output = tmp_path / "prices"
 
     result = main(
@@ -63,7 +65,9 @@ def test_download_command_passes_explicit_request(monkeypatch, tmp_path, capsys)
 
 def test_download_failure_exits_without_success_message(monkeypatch, capsys):
     downloader = Mock(side_effect=ValueError("AAA: missing adjusted prices"))
-    monkeypatch.setattr("portfolio_lab.cli.download_yahoo_snapshot", downloader)
+    monkeypatch.setattr(
+        "portfolio_lab.commands.download.download_yahoo_snapshot", downloader
+    )
 
     with pytest.raises(SystemExit) as exc:
         main(
@@ -87,3 +91,34 @@ def test_download_failure_exits_without_success_message(monkeypatch, capsys):
     assert "Download failed: AAA: missing adjusted prices" in captured.err
     assert not captured.out
     assert downloader.call_args.args[3].parent == Path("data/yahoo")
+
+
+def test_no_command_shows_help_without_downloading(monkeypatch, capsys):
+    downloader = Mock()
+    monkeypatch.setattr(
+        "portfolio_lab.commands.download.download_yahoo_snapshot", downloader
+    )
+
+    assert main([]) == 0
+
+    assert "usage: portfolio-lab" in capsys.readouterr().out
+    downloader.assert_not_called()
+
+
+def test_download_help_shows_command_arguments(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["download", "--help"])
+
+    assert exc.value.code == 0
+    help_text = capsys.readouterr().out
+    assert "usage: portfolio-lab download" in help_text
+    assert "--tickers" in help_text
+    assert "--currency" in help_text
+
+
+def test_missing_download_arguments_are_rejected(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["download", "--tickers", "AAA"])
+
+    assert exc.value.code == 2
+    assert "required" in capsys.readouterr().err
