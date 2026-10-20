@@ -72,8 +72,9 @@ Singular positive semidefinite sample covariance is valid as a diagnostic, for
 example with perfectly correlated assets or fewer observations than assets.
 The condition number may be infinity or a very large finite value due to
 rounding. No cutoff is imposed, and shrinkage is not a guarantee of strict
-positive definiteness in every input case. A future optimizer must decide how
-to use these diagnostics.
+positive definiteness in every input case. The available
+[minimum-variance optimizer](optimization.md) accepts singular matrices without
+jitter, reports the condition number and does not promise a unique optimum.
 
 Tolerated roundoff does not trigger matrix repair, clipping, diagonal jitter,
 asset deletion or weight adjustments. Materially indefinite matrices,
@@ -85,4 +86,5 @@ nonpositive variances, and numerical overflow in estimation fail explicitly.
 correlation, N−1 sample covariance, and partial Ledoit–Wolf shrinkage, plus
 prepared-price integration, singular matrices, scale-aware tolerance checks,
 training-slice isolation and distinct invalid-input cases. These checks validate
-the API; scheduling, optimization and investment results remain future work.
+the statistics API. Optimization has separate offline checks; scheduling and
+investment results remain future work.

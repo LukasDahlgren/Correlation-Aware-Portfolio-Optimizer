@@ -1,1 +1,1 @@
-"""Portfolio data preparation and training-window risk statistics."""
+"""Portfolio data preparation, training-window statistics and optimization."""

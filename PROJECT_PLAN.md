@@ -6,11 +6,11 @@ See [README.md](README.md) for a short introduction and setup instructions.
 
 Explore how stocks move together, construct diversified portfolios, and test whether their estimated risk benefits survive on later, unseen data after trading costs.
 
-**Status:** Yahoo Finance downloads, verified snapshot loading, daily return calculation, and training-window correlation/covariance estimation are implemented. Optimization, scheduling, reporting and simulation remain planned. The sections below describe the intended system unless explicitly marked as available.
+**Status:** Yahoo Finance downloads, verified snapshot loading, daily return calculation, training-window correlation/covariance estimation and constrained minimum-variance optimization are implemented. Scheduling, reporting and simulation remain planned. The sections below describe the intended system unless explicitly marked as available.
 
 ## Current progress and next task
 
-Last verified implementation: 2026-10-21, working-tree changes based on `3b67c41`, with 120 Python tests passing (49 statistics tests) and Ruff lint/format checks passing. The locked environment was checked with `uv sync --locked`; no dependencies changed. Recheck the current code and rerun checks when continuing; this checkpoint is historical evidence, not a guarantee about later changes.
+Last verified implementation: 2026-10-21, working-tree optimizer changes based on `7c6ca55`, with 174 Python tests passing (54 optimizer tests) and Ruff lint/format checks passing. The locked environment was checked with `uv sync --locked`; no dependencies changed. C++ was unchanged; no C++ checks were needed for this Python API task. Recheck the current code and rerun checks when continuing; this checkpoint is historical evidence, not a guarantee about later changes.
 
 | Implemented | Owning code |
 |---|---|
@@ -19,20 +19,25 @@ Last verified implementation: 2026-10-21, working-tree changes based on `3b67c41
 | Verified snapshot loading and decimal daily returns, without filling gaps or reapplying dividends | `src/portfolio_lab/preparation.py` |
 | Training-window Pearson correlation, N−1 sample covariance, Ledoit–Wolf covariance and shrinkage coefficient, with preserved asset order and daily units | `src/portfolio_lab/statistics.py` |
 | Complete-input and labelled-matrix validation, scale-aware symmetry/eigenvalue checks, zero-variance rejection and covariance condition numbers | `src/portfolio_lab/statistics.py` |
-| Offline tests for the CLI, downloads, preparation and hand-calculated statistics | `tests/test_cli.py`, `tests/test_data.py`, `tests/test_preparation.py`, `tests/test_statistics.py` |
+| SLSQP minimum variance with scaled objective, explicit gradient, long-only budget/cap constraints, independent output checks and solver/constraint diagnostics | `src/portfolio_lab/optimization.py` |
+| Offline tests for the CLI, downloads, preparation, hand-calculated statistics and analytic optimizer solutions/failures | `tests/test_cli.py`, `tests/test_data.py`, `tests/test_preparation.py`, `tests/test_statistics.py`, `tests/test_optimization.py` |
 
-Usage is documented in [README.md](README.md), [docs/market-data.md](docs/market-data.md) and [docs/statistics.md](docs/statistics.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
+Usage is documented in [README.md](README.md), [docs/market-data.md](docs/market-data.md), [docs/statistics.md](docs/statistics.md) and [docs/optimization.md](docs/optimization.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
 
 **Completed statistics task:** `estimate_statistics(training_returns)` uses only the supplied chronological return window. Sample covariance uses N−1; Ledoit–Wolf uses scikit-learn's centered N-denominator empirical covariance. `validate_covariance` checks labelled matrices and returns the 2-norm condition number. Symmetry errors and negative eigenvalues are tolerated only up to `1e-10 * max(diagonal variance)`; no matrix repair is performed. Singular sample covariance is accepted as a diagnostic, with infinite or very large finite condition numbers. Tests cover known Pearson/sample results, independently hand-calculated partial shrinkage, preparation integration, training-slice isolation, singular inputs and distinct validation failures.
 
-**Next task: constrained minimum-variance optimization from a labelled covariance matrix.** Add a focused Python optimization module (proposed: `src/portfolio_lab/optimization.py`) with:
+**Completed optimization task:** `minimum_variance(covariance, max_weight=1.0)` accepts either daily covariance estimator, preserves labels and solves the fully invested long-only problem. The real finite cap must be in `(0, 1]`; `asset_count * max_weight < 1` fails before solving. SLSQP starts from equal weights with an objective scaled by the largest variance, an explicit gradient, `ftol=1e-12` and a 1000-iteration limit. Independent output checks enforce dimensions, real finite weights and budget/bound residuals within `1e-8`. Results include recomputed daily variance, solver diagnostics, iteration count, condition number and residuals. Singular PSD inputs are accepted without jitter or a uniqueness guarantee. Accepted roundoff, including tiny near-zero negative quadratic values within the covariance tolerance, is reported without repair. Failed solves and invalid outputs raise `OptimizationError`; no fallback is substituted. Tests cover analytic optima, active bounds, infeasibility, false-success invalid output, both estimators, label order, gradients and common positive scale invariance. See the API documentation for numerical limitations.
 
-1. Long-only fully invested minimum variance using SciPy SLSQP, an explicit gradient, a scaled objective and configurable weight cap. Reject infeasible caps before solving.
-2. Reuse covariance validation, preserve asset order and independently validate finite solver weights, budget and bounds within `1e-8`. Do not clip or renormalize failed results, and do not silently substitute a fallback.
-3. Return solver diagnostics, daily portfolio variance, iteration count and constraint residuals. Keep the pure API independent of dates and file I/O; the later scheduler/run bundle will attach dates and input hashes.
-4. Offline hand-calculated tests: diagonal covariance gives inverse-variance weights with inactive bounds; symmetric equal-risk assets give equal weights; active caps, infeasibility and solver failures are handled explicitly.
+**Next task: calendar-aware rolling target schedules.** Add a focused Python scheduling API (proposed: `src/portfolio_lab/walk_forward.py`) that composes the available preparation, statistics and optimization APIs:
 
-**Remaining work and blockers:** no known blocker for the next API task. The statistics API does not enforce a 252-return history or exchange-calendar completeness; callers must select an observed training window from prepared data. Optimization, calendar-aware scheduling, plotting, versioned run bundles, Python reference replay, C++ accounting and new CLI commands remain unimplemented. Section 5 defines the methods, and section 12 lists the broader test requirements. C++ was unchanged in the statistics task; Python tests, Ruff and diff inspection were the relevant checks.
+1. Accept a complete calendar-validated return panel and explicit valuation/evaluation boundaries. Generate the initial valuation-close signal and subsequent exchange month-end signals, deduplicating overlaps. Use the actual exchange calendar so a truncated month is not mistaken for month end. Require 252 observed training returns ending at each signal, with no future rows or silent shortening.
+2. Produce labelled target weights and per-signal estimates/solver diagnostics for Ledoit–Wolf minimum variance, sample minimum variance and equal-weight rebalancing. Validate the common cap and preserve the declared universe. Keep this API independent of file I/O and replay.
+3. Associate each signal with the next exchange-session execution close, strictly within the evaluation range. Document the initial cash interval and that new targets first earn the following interval; do not simulate holdings or reset capital. Surface failures with their signal date and do not substitute weights.
+4. Add offline synthetic tests for 252-row slices, initial/month-end overlap, holidays, missing sessions, insufficient history, run-end execution limits and unchanged past weights after mutation of all future returns. Verify baseline dates and universe match the optimized schedules.
+
+**Next-task completion criteria:** the pure scheduling API and offline tests are implemented; Python tests and Ruff checks pass; README/API usage and this section describe the available schedules and following task. Keep new CLI commands, versioned file bundles, simulation and reporting outside this scheduling step. No new dependency is expected.
+
+**Remaining work and blockers:** no known blocker for scheduling. The statistics and optimizer APIs do not enforce a 252-return history or exchange-calendar completeness; callers currently select an observed training window from prepared data. Calendar-aware scheduling, plotting, versioned run bundles, Python reference replay, C++ accounting and new CLI commands remain unimplemented. Section 5 defines the methods, and section 12 lists broader test requirements. Python tests, Ruff and diff inspection are the relevant checks for this optimizer task; no investment-performance claim has been evaluated.
 
 **Accepted development scope:** Yahoo Finance, a declared fixed universe, one calendar/currency, and survivorship/selection bias accepted and labelled. Keep downloaded data out of Git. Permanent asset IDs, point-in-time membership and delisting treatment are still future work.
 
@@ -58,7 +63,7 @@ ctest --test-dir build --output-on-failure
 
 `uv sync` creates the local `.venv` and installs NumPy, pandas, SciPy, scikit-learn, matplotlib, yfinance, and exchange-calendars, plus pytest and Ruff for development. `uv.lock` records the resolved versions; commit it when updating dependencies. To add a dependency, use `uv add PACKAGE` (or `uv add --dev PACKAGE` for development tools).
 
-The Python package lives in `src/portfolio_lab/`, and the C++ executable starts in `cpp/src/main.cpp`. The Python CLI supports `download`, help and version output; the preparation and statistics APIs are used directly from Python. The C++ CLI supports help and version output only. C++ parsing and test libraries will be added when the engine needs them. Keep local market data in `data/` and generated run bundles in `runs/`; both are ignored by Git, along with environments, builds, and credentials. Offline test fixtures belong in `tests/fixtures/` so they can be committed.
+The Python package lives in `src/portfolio_lab/`, and the C++ executable starts in `cpp/src/main.cpp`. The Python CLI supports `download`, help and version output; preparation, statistics and optimization APIs are used directly from Python. The C++ CLI supports help and version output only. C++ parsing and test libraries will be added when the engine needs them. Keep local market data in `data/` and generated run bundles in `runs/`; both are ignored by Git, along with environments, builds, and credentials. Offline test fixtures belong in `tests/fixtures/` so they can be committed.
 
 ## 1. Project idea
 
@@ -207,9 +212,9 @@ subject to     Σ_i w_i = 1
 
 This avoids requiring an expected-return forecast in the MVP. It can still concentrate in historically quiet assets or lose money when correlations and volatility change.
 
-Use SciPy's constrained minimizer with `method="SLSQP"`, explicit bounds, and the budget equality. SLSQP supports these constraint types; see the [official SciPy minimize documentation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.minimize.html). Supply the gradient `2 × Σ × w` and use a consistent objective scale to avoid stopping on tiny daily variance values.
+The Python optimization API implements SciPy's constrained minimizer with `method="SLSQP"`, explicit bounds, and the budget equality. SLSQP supports these constraint types; see the [official SciPy minimize documentation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.minimize.html). It supplies the analytic gradient and scales the covariance by its largest diagonal variance to avoid stopping on tiny daily variance values. See [docs/optimization.md](docs/optimization.md) for the available API, singular-input policy and numerical tolerances.
 
-Save solver status, objective value, iteration count, constraint residuals, and input hashes. Validate the returned weights independently of the solver's success flag. Proposed acceptance tolerances: budget residual at most `1e-8`; bounds violated by no more than `1e-8`. Do not silently clip and renormalize weights into a different solution.
+The API returns solver status, recomputed objective value, iteration count and constraint residuals; saving these with input hashes remains run-bundle work. Returned weights are validated independently of the solver's success flag: absolute budget residual at most `1e-8`, bounds violated by no more than `1e-8`. Weights are never clipped or renormalized into a different solution.
 
 An infeasible configuration or failed solve stops the run with its date and diagnostic. No implicit fallback to yesterday's weights. A future fallback policy must be specified, logged, and tested as part of the strategy.
 

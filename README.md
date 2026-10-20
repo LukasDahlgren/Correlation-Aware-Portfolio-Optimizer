@@ -8,8 +8,9 @@ will simulate holdings, rebalancing, and transaction costs.
 
 **Status:** the Python CLI supports Yahoo Finance downloads, help and version
 output. Python APIs load verified snapshots, calculate daily returns and estimate
-training-window correlations and covariance. The C++ CLI supports help and
-version output; portfolio optimization and simulation are not implemented yet.
+training-window correlations and covariance, and solve constrained minimum-variance
+portfolios. The C++ CLI supports help and version output; scheduling and simulation
+are not implemented yet.
 
 ## Getting started
 
@@ -81,8 +82,32 @@ planned strategy will require 252 training returns. Estimates preserve asset
 order and daily units; missing or nonfinite values fail explicitly. Sample
 covariance uses N−1, while Ledoit–Wolf shrinks the N-denominator empirical
 covariance. See [docs/statistics.md](docs/statistics.md) for validation rules,
-numerical tolerances and conditioning diagnostics. Window scheduling and
-optimization are not implemented yet.
+numerical tolerances and conditioning diagnostics. Window scheduling is not
+implemented yet.
+
+## Optimize portfolio weights
+
+Pass either daily covariance estimate to the pure Python optimizer:
+
+```python
+from portfolio_lab.optimization import minimum_variance
+
+result = minimum_variance(statistics.ledoit_wolf_covariance, max_weight=0.6)
+print(result.weights)
+print(result.daily_variance)
+print(result.solver_message)
+print(result.budget_residual)
+```
+
+Weights are long-only and fully invested, with the supplied per-asset cap (default
+`1.0`). The cap must be finite, in `(0, 1]`, and satisfy `asset_count * max_weight >= 1`.
+The example's 60% cap is feasible for the two-asset download above. Solver failures
+or invalid output raise `OptimizationError`; invalid inputs raise `ValueError`.
+There is no fallback, clipping or renormalization. Singular covariance matrices
+are accepted, but may have multiple optimal allocations. See
+[docs/optimization.md](docs/optimization.md) for solver settings, diagnostics,
+numerical tolerances and limitations. Scheduling, run bundles and an optimization
+CLI command remain planned.
 
 ## Development checks
 
