@@ -1,0 +1,30 @@
+# Python environments, bytecode, and tooling
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+dist/
+
+# C++ build output
+build/
+build-*/
+cmake-build-*/
+
+# Local research data, generated runs, and notebook state
+data/
+runs/
+.ipynb_checkpoints/
+
+# Credentials and local machine/editor settings
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+.vscode/
