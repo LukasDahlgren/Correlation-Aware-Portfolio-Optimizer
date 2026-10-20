@@ -27,8 +27,8 @@ membership. Each symbol's Yahoo currency must match the declared currency.
   as CSV, retaining adjusted close, dividends and splits. These are library
   responses, not original Yahoo HTTP payloads or guaranteed as-traded OHLC.
 - `adjusted_close.csv`: sorted daily adjusted prices, with exchange-local session
-  dates and Yahoo symbols as columns. Permanent research asset IDs and return
-  generation belong to later preparation work.
+  dates and Yahoo symbols as columns. The preparation API derives returns from
+  this panel. Permanent research asset IDs remain future work.
 - `metadata.json`: requested symbols and dates, retrieval time in UTC, currency,
   calendar, Yahoo metadata, adjustment convention, dependency versions, accepted
   bias and SHA-256 file checksums. This is written last: a directory without this
@@ -43,6 +43,42 @@ silently drops a ticker. Tests use artificial provider responses and run offline
 Use adjusted-price ratios for subsequent total returns. Do not add dividends a
 second time. Yahoo can revise historical data, so reuse a completed snapshot for
 reproducible experiments.
+
+## Load and prepare returns offline
+
+The preparation functions use completed local snapshots and make no network
+requests. In Python (`uv run python`):
+
+```python
+from pathlib import Path
+from portfolio_lab.preparation import calculate_returns, load_yahoo_snapshot
+
+snapshot = load_yahoo_snapshot(Path("data/yahoo/us-development"))
+returns = calculate_returns(snapshot.prices, calendar=snapshot.metadata["calendar"])
+```
+
+`load_yahoo_snapshot()` returns a `PriceSnapshot` containing a `prices` DataFrame
+and the saved `metadata` dictionary. It accepts version 1 Yahoo daily snapshots,
+checks the declared adjustment convention and symbol order, verifies the panel
+and every raw-history checksum, and validates prices against every session in
+the requested range. Missing first or last sessions fail too. File references
+must stay inside the snapshot directory. Checksum verification detects changed
+files relative to the manifest; it does not authenticate the provider or prove
+that the underlying market data is correct.
+
+`calculate_returns(prices, calendar=...)` also works with synthetic adjusted-price
+DataFrames indexed by timezone-free exchange session dates. It sorts a copy,
+rejects duplicates, gaps, invalid prices and dates outside the supplied calendar,
+then computes `prices / prices.shift(1) - 1`. It preserves the columns and labels
+each return with its ending session. It removes only the first row, which lacks
+a preceding price. It requires at least two price sessions and rejects non-finite
+results or returns at or below -1. It never fills gaps, adds dividends or modifies
+the supplied prices. Request boundaries are checked by the snapshot loader;
+direct calculation checks the interval from the first to the last supplied date.
+
+For example, prices `[100, 102, 99.96]` produce decimal returns `[0.02, -0.02]`.
+The DataFrame is ready for subsequent correlation/covariance calculations. The
+planned `prepare` CLI command, optimization and simulation remain future work.
 
 ## Accepted development limits
 
