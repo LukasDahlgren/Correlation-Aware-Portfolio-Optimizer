@@ -92,3 +92,9 @@ accounting at zero and 10 bps per side. Every C++ equity, holdings and trade fie
 is compared with the independent Python oracle. Additional checks cover future
 mutation, true month ends, retained-source tampering, mutated schedules,
 incomplete histories and held exits hidden behind zero post-trade weights.
+
+
+The [experiment command](experiments.md) is the normal front door for composing
+this API with frozen phase gates, mandatory audit regeneration, native replay,
+held-position safety and validated summaries. Direct `run_cpp` remains the lower-
+level numerical interface and does not replace these research checks.

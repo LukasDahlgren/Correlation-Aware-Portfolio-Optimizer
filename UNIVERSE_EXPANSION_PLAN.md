@@ -46,8 +46,8 @@ reference replay. Reference ledgers match the hand-calculated fixture. Phase 1
 adds validated Nasdaq Trader directory snapshots. Phase 2 adds classification,
 training-only eligibility/ranking, frozen pilot snapshots and evaluation-data
 audits. Phase 3 adds matched 2024 baseline comparisons and full reference ledgers.
-The latest checkpoint is 643 passing tests, including eligibility, selection,
-freeze safeguards and native replay parity. Real pilot inputs, selection replay
+The latest checkpoint is 664 passing tests, including the guarded experiment
+command, eligibility, selection, freeze safeguards and native replay parity. Real pilot inputs, selection replay
 and exploratory baseline accounting are verified; market performance of
 correlation-based stock-set selection remains untested.
 
@@ -303,8 +303,8 @@ reference's complete ledgers and hand calculations on offline fixtures. Python
 validates the complete research bundle/calendar, invokes the engine through a
 versioned native request and reconciles every output field. See
 [docs/cpp-replay.md](docs/cpp-replay.md). This does not execute a final holdout or
-rerun the market comparison. Reusable C++ experiment orchestration remains next
-under the user's implementation-first priority. Historical-source feasibility
+rerun the market comparison. Guarded C++ experiment orchestration is now implemented as `portfolio-lab
+experiment`, with all source/audit/phase/accounting/held-safety checks required. Historical-source feasibility
 and subset research remain separate gates.
 
 Frozen-procedure groundwork is also implemented: explicit settings/metrics and
@@ -315,6 +315,15 @@ selection, freeze checks, native accounting and entering-held-asset guards.
 No real 2025 claim was created or reserved observations accessed. Actual final
 evaluation must wait for supported data, completed development and a frozen
 procedure. See [docs/frozen-evaluation.md](docs/frozen-evaluation.md).
+
+The normal offline command now executes one frozen subset procedure over every
+declared cost, retaining research inputs/audits, native outputs, full file hashes
+and validated descriptive summaries. Saved results can be revalidated without
+reopening a claim or invoking C++. Synthetic tests cover failed/partial matrices,
+source/configuration drift, held exits, phase gates and repeated claims. This
+adds no market tuning or real holdout use. Complete fixed panels, return >-1 and
+real historical-source/terminal-accounting gates remain unchanged. See
+[docs/experiments.md](docs/experiments.md).
 
 ## Completion checks and open decisions
 

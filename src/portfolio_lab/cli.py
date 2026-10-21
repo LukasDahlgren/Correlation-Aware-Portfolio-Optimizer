@@ -3,7 +3,7 @@
 import argparse
 from importlib.metadata import version
 
-from portfolio_lab.commands import download, replay
+from portfolio_lab.commands import download, experiment, replay
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -12,7 +12,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="portfolio-lab",
         description=(
             "Correlation-aware portfolio research. "
-            "Download market data; prepare and report are not implemented yet."
+            "Download data, replay portfolios and run guarded offline experiments."
         ),
     )
     parser.add_argument(
@@ -28,6 +28,10 @@ def build_parser() -> argparse.ArgumentParser:
         "replay", help="Validate and replay a bundle in C++"
     )
     replay.configure_parser(replay_parser)
+    experiment_parser = commands.add_parser(
+        "experiment", help="Run a frozen offline subset experiment"
+    )
+    experiment.configure_parser(experiment_parser)
     return parser
 
 

@@ -128,3 +128,13 @@ selection, selected-only optimization, frozen development/final protocol checks,
 zero/10bps C++ runs and held-position safety. It verifies the transition from
 A/B to B/C while retaining all three columns and the same freeze fingerprint.
 The invented holdout is in 2024; no real reserved 2025 data is used.
+
+
+## Guarded command
+
+The normal [experiment command](experiments.md) now composes these safeguards with
+selection-source regeneration, native accounting and entering-held-position
+validation. Its versioned request references this frozen spec; it cannot override
+K/method/costs or skip phase checks. The command requires the declared runtime
+package/engine/lockfile and offline evidence identities, then publishes a complete
+validated matrix or a retained failure. The focused APIs above remain available.

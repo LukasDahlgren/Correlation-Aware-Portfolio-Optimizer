@@ -6,9 +6,46 @@ See [README.md](README.md) for a short introduction and setup instructions.
 
 Explore how stocks move together, construct diversified portfolios, and test whether their estimated risk benefits survive on later, unseen data after trading costs.
 
-**Status:** Audited training-only eligibility/ranking and frozen pilot snapshots, Nasdaq Trader current-directory discovery with verified snapshots, Yahoo Finance downloads, verified snapshot loading, daily return calculation, training-window correlation/covariance estimation, constrained minimum-variance optimization, calendar-aware rolling target schedules and version-1 input bundles are implemented. A tests-only independent Python reference replay matches hand-calculated ledgers and verifies timing/accounting invariants. C++ replay and Python output reconciliation are now implemented; reusable experiment orchestration and production reporting remain planned. The sections below describe the intended system unless explicitly marked as available.
+**Status:** Audited training-only eligibility/ranking and frozen pilot snapshots, Nasdaq Trader current-directory discovery with verified snapshots, Yahoo Finance downloads, verified snapshot loading, daily return calculation, training-window correlation/covariance estimation, constrained minimum-variance optimization, calendar-aware rolling target schedules and version-1 input bundles are implemented. A tests-only independent Python reference replay matches hand-calculated ledgers and verifies timing/accounting invariants. C++ replay and Python output reconciliation are now implemented; guarded offline experiment orchestration and validated descriptive summaries are implemented; richer reporting remains planned. The sections below describe the intended system unless explicitly marked as available.
 
 ## Current progress and next task
+
+**Completed guarded offline experiment command (2026-10-21):**
+`portfolio-lab experiment --config ... --engine ... --output NEW_DIRECTORY`
+now composes frozen-procedure gating, historical eligibility, training-only subset
+selection/optimization, audited fixed-v1 export, native replay, entering-held
+safety and descriptive summaries. One frozen subset method runs every declared
+cost setting with the same schedule; there is no method/K/cap search or selective
+omission of costs. Version 1 supports XNYS and USD complete return panels.
+
+The JSON request declares phase/dates and local paths; K/method/budget/cap/capital,
+costs, metrics, universe/data-origin policy and reserved boundaries come from the
+immutable EvaluationSpec. Paths resolve relative to the config. Runtime package
+sources, exact engine, lockfile and frozen metadata/development input identities
+are mandatory. Dates are gated before the requested return file is read; final
+requests require the entire frozen period and consume the atomic claim before
+observation loading. No actual real holdout was claimed during implementation.
+
+Every cost run must pass frozen-policy, retained-audit/source regeneration,
+numerical native accounting and entering-held-position checks. An unsupported
+held exit cannot be accepted just because C++ numerical replay succeeded. A later
+failed cost leaves failed experiment status and diagnostics, with no successful
+partial matrix summary. Existing paths are refused. Inputs, raw/resolved config
+and origin, frozen manifest/claim reference, research audits/panel, native
+snapshots/logs/ledgers, file inventories, comparison.csv and summary.json remain
+together. `load_experiment_result` checks their identities, regenerates selections
+and metrics, and verifies original/resolved config agreement without native
+execution or another claim. Explicit frozen issuer groups define concentration.
+
+Verification: all 664 Python tests pass, including 21 new command/integration
+cases; those 21 pass with the sanitizer engine too. Ruff lint/format and diff
+checks pass. The documented local demonstration is
+`data/experiment-command-demo-v2/` -> `runs/experiment-command-demo-v2/`: three
+invented securities, K=2, six evaluation sessions, two changing-set signals,
+zero/10bps and independent complete-ledger parity. Its invented reserved dates
+are in 2024; the actual 2025 observations and real 30-security pilot were not
+read, modified or evaluated. No dependencies or C++ code changed. See
+[docs/experiments.md](docs/experiments.md).
 
 **Parallel universe-expansion foundations (2026-10-21):** implemented historical
 eligibility mechanics, stock-set selection and frozen-evaluation safeguards as
@@ -249,6 +286,7 @@ historical evidence, not a guarantee about later changes.
 | Exploratory fixed-pilot six-run baseline comparison and descriptive metrics | `examples/run_pilot_baselines.py`, `src/portfolio_lab/research/comparison.py`, `configs/pilot-baselines-2024.json` |
 | Native replay, versioned status/ledgers, Python invocation and accounting reconciliation | `cpp/src/replay.cpp`, `cpp/src/replay_io.cpp`, `src/portfolio_lab/replay.py`, `tests/integration/test_cpp_replay.py` |
 | As-of eligibility events, deterministic stock sets, audited monthly selection and frozen-evaluation guards | `src/portfolio_lab/research/eligibility.py`, `selection.py`, `selection_schedule.py`, `evaluation.py` |
+| Guarded one-command offline experiment/cost matrix and revalidated summaries | `src/portfolio_lab/experiment.py`, `src/portfolio_lab/commands/experiment.py`, `examples/prepare_experiment_demo.py`, `tests/integration/test_experiment.py` |
 | Current Nasdaq/other-exchange directory discovery, deterministic raw/normalized snapshots and independent hash/reparse validation | `src/portfolio_lab/data/discovery.py`, `tests/unit/test_discovery.py` |
 | Yahoo daily downloads, calendar/currency validation and snapshots with provenance/checksums | `src/portfolio_lab/data/yahoo.py` |
 | Shared exchange-session ranges for downloads and preparation | `src/portfolio_lab/data/calendar.py` |
@@ -302,13 +340,14 @@ real historical evidence and final evaluation remain separate gates.
 backtesting/testing foundation before performance tuning. Keep the frozen 30
 securities, existing AAPL/MSFT artifacts and reserved 2025 holdout unchanged.
 
-**Next concrete task: one offline experiment command with mandatory research guards.**
-Compose the new evidence/selection/freeze APIs with bundle export and native replay
-so procedure/data-access gating, retained selection-source validation and entering-
-holdings safety cannot be accidentally skipped by a normal run. Save declared
-configuration/run inventories and summaries of validated outputs, and first test
-the complete command on synthetic fixtures. Keep the historical Phase 3 reference
-experiment immutable; no real cap/subset tuning or holdout evaluation is needed.
+**Next concrete task: versioned listing/exit accounting groundwork.**
+Specify how return availability, newly listed securities, held exits, terminal
+losses/payouts and tradability are represented, then implement small synthetic
+examples through Python validation and C++ ledger parity. Preserve v1 complete-
+panel behavior and reject unsupported cases until the extension is explicit;
+do not invent prelisting returns, grant free exits or replace surviving assets.
+The normal offline command is now available for testing that future extension.
+No market tuning or reserved-data evaluation is needed for this groundwork.
 
 **Separate research gate: Phase 4 historical-source feasibility.**
 As-of membership, permanent identities/symbol changes, listings/suspensions,
@@ -347,11 +386,12 @@ verified, and the Phase 3 broader baseline comparison is complete. Historical
 source evidence and terminal accounting remain the gates for real retrospective
 eligibility; the mechanics and synthetic selection/freeze integration are implemented. Current directory data cannot support historical
 membership or delisting claims; broader data usage rights need separate review.
-There is no known blocker for the offline orchestration groundwork.
+Offline orchestration is implemented; lifecycle contract decisions are the next
+engineering gate.
 The reference's continuous accounting and future-return isolation are verified
 on synthetic inputs; native accounting, output parsing/status and the replay CLI
-are now implemented. Reusable orchestration, plotting and production reporting
-remain planned. The low-level
+are now implemented, along with guarded offline orchestration and descriptive
+summaries. Plotting and richer reporting remain planned. The low-level
 statistics and optimizer APIs remain caller-controlled; the scheduler enforces
 252-return windows and calendar completeness. Section 5 defines the methods, and
 section 12 lists broader test requirements. No broadly validated investment
@@ -458,7 +498,7 @@ ctest --test-dir build --output-on-failure
 
 `uv sync` creates the local `.venv` and installs NumPy, pandas, SciPy, scikit-learn, matplotlib, yfinance, and exchange-calendars, plus pytest and Ruff for development. `uv.lock` records the resolved versions; commit it when updating dependencies. To add a dependency, use `uv add PACKAGE` (or `uv add --dev PACKAGE` for development tools).
 
-The Python package lives in `src/portfolio_lab/`, and the C++ executable starts in `cpp/src/main.cpp`. The Python CLI supports `download`, `replay`, help and version output; preparation, statistics, optimization and scheduling APIs are used directly from Python. The C++ CLI supports help/version and versioned native replay requests. Its numerical library, separate file adapter and offline tests are implemented; pinned vendored parser/hash headers support offline builds. Keep local market data in `data/` and generated run bundles in `runs/`; both are ignored by Git, along with environments, builds, and credentials. Offline test fixtures belong in `tests/fixtures/` so they can be committed.
+The Python package lives in `src/portfolio_lab/`, and the C++ executable starts in `cpp/src/main.cpp`. The Python CLI supports `download`, `replay`, `experiment`, help and version output; preparation, statistics, optimization and scheduling APIs are used directly from Python. The C++ CLI supports help/version and versioned native replay requests. Its numerical library, separate file adapter and offline tests are implemented; pinned vendored parser/hash headers support offline builds. Keep local market data in `data/` and generated run bundles in `runs/`; both are ignored by Git, along with environments, builds, and credentials. Offline test fixtures belong in `tests/fixtures/` so they can be committed.
 
 ## 1. Project idea
 
@@ -833,7 +873,7 @@ Primary evaluation: final-holdout annualized volatility relative to the monthly 
 ## 10. Repository structure
 
 The current layout is below. Folders marked reserved contain guidance README
-files; native replay is implemented, while reusable orchestration/reporting remain planned.
+files; native replay and guarded orchestration are implemented; richer reporting remains planned.
 
 ```text
 corr-aware-portfolio-optimizer/

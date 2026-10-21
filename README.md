@@ -6,8 +6,8 @@ and compare their risk against equal weighting on unseen data, after trading cos
 Python will handle data preparation, statistics, optimization, and reports. C++17
 will simulate holdings, rebalancing, and transaction costs.
 
-**Status:** the Python CLI supports Yahoo Finance downloads and validated C++
-replay, plus help and version output. Python APIs load verified snapshots, calculate daily returns and estimate
+**Status:** the Python CLI supports Yahoo Finance downloads, validated C++ replay
+and guarded offline experiments, plus help and version output. Python APIs load verified snapshots, calculate daily returns and estimate
 training-window correlations and covariance, solve constrained minimum-variance
 portfolios, generate calendar-aware rolling target schedules, and save/load
 validated version-1 run bundles. Nasdaq Trader directory APIs discover current
@@ -128,6 +128,28 @@ Real historical source coverage and terminal accounting remain explicit gates.
 Version 1 still requires complete fixed panels and returns greater than -100%;
 these guards reject unsupported cases rather than fabricating returns or exits.
 The frozen real 30-security pilot and its prior results remain unchanged.
+
+## Run a guarded offline experiment
+
+With the native engine built, prepare invented inputs once and run the complete
+pipeline through one command:
+
+```bash
+uv run python examples/prepare_experiment_demo.py \
+  --engine build/portfolio_sim --output data/experiment-command-demo-v2
+uv run portfolio-lab experiment \
+  --config data/experiment-command-demo-v2/experiment.json \
+  --engine build/portfolio_sim --output runs/experiment-command-demo-v2
+```
+
+The frozen procedure supplies K, method, budget, cap and the complete cost matrix.
+The command gates dates before reading returns, validates code/source/engine
+identity, retains/regenerates selection audits, runs C++ and requires accounting
+and entering-held-position safety before publishing a summary. Failed or partial
+matrices remain failed. This fixture uses invented 2024 observations; actual
+reserved 2025 data is untouched. Existing destinations are never overwritten.
+See [docs/experiments.md](docs/experiments.md) for input formats, saved-result
+verification and the explicit complete-panel/historical-source limits.
 
 ## Download market data
 
@@ -298,6 +320,7 @@ ctest --test-dir build --output-on-failure
 | `src/portfolio_lab/research/` | Training-window statistics, portfolio optimization and rolling schedules |
 | `src/portfolio_lab/run_bundle.py` | Versioned run input writing, loading and validation |
 | `src/portfolio_lab/replay.py` | C++ invocation, result loading and ledger reconciliation |
+| `src/portfolio_lab/experiment.py` | Frozen offline selection/cost matrix orchestration and verified summaries |
 | `cpp/src/` | Numerical replay library, native file adapter and CLI |
 | `cpp/include/portfolio/` | Typed replay inputs, ledgers and API |
 | `cpp/tests/` | Pure C++ accounting and validation tests |
