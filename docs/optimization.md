@@ -84,8 +84,9 @@ without clipping or renormalization.
 
 Invalid inputs and infeasible caps raise `ValueError`. Failed solves or rejected
 solver output raise `OptimizationError` (a `RuntimeError`) with solver status,
-iteration count and message. There is no fallback portfolio. A future scheduler
-must attach signal dates and input hashes and stop the run on failure.
+iteration count and message. There is no fallback portfolio. The
+[rolling scheduler](walk-forward.md) attaches the signal date and stops on failure.
+Input hashes will belong to the planned run-bundle writer.
 
 ## Verification and limits
 
@@ -104,6 +105,7 @@ verify that accepted roundoff residuals are retained and the objective is
 independently recomputed. All tests use offline deterministic inputs.
 
 This API implements only one-window optimization. Calendar-aware rolling windows,
-equal-weight schedules, execution timing, holdings, costs, run bundles and
-out-of-sample evaluation remain separate planned work. These optimizer checks
-make no claim about investment performance.
+equal-weight targets and execution dates are available through the separate
+rolling scheduler. Holdings, costs, run bundles and out-of-sample performance
+evaluation remain planned. These optimizer checks make no claim about investment
+performance.

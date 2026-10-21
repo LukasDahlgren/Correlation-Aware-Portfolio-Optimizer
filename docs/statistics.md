@@ -9,7 +9,7 @@ command is available.
 from portfolio_lab.research.statistics import estimate_statistics, validate_covariance
 
 # `returns` is the calendar-validated table from preparation. Select only dates
-# observed by this signal close; the future scheduler must enforce 252 rows.
+# observed by this signal close; the rolling scheduler enforces 252 rows.
 training_returns = returns.loc[:"2024-01-31"].tail(252)
 statistics = estimate_statistics(training_returns)
 
@@ -26,10 +26,11 @@ condition_number = validate_covariance(statistics.ledoit_wolf_covariance)
 
 The example's signal date and training length are caller choices. The API uses
 every supplied row, requires at least two rows and one asset, and does not choose
-a window, inspect future data, or enforce the strategy's planned 252-return
-history. Calendar completeness is checked during preparation; this API has no
-calendar argument and cannot detect an omitted exchange session. Do not pass the
-entire research history when estimating an earlier signal.
+a window, inspect future data, or enforce the strategy's 252-return history. The
+[rolling scheduler](walk-forward.md) enforces that history and checks the exchange
+calendar. Calendar completeness is also checked during preparation; this API has
+no calendar argument and cannot detect an omitted exchange session. Do not pass
+the entire research history when estimating an earlier signal.
 
 ## Estimates and units
 
@@ -88,5 +89,5 @@ nonpositive variances, and numerical overflow in estimation fail explicitly.
 correlation, N−1 sample covariance, and partial Ledoit–Wolf shrinkage, plus
 prepared-price integration, singular matrices, scale-aware tolerance checks,
 return-scale invariance and distinct invalid-input cases. These checks validate
-the statistics API. Optimization has separate offline checks; scheduling and
-investment results remain future work.
+the statistics API. Optimization and rolling scheduling have separate offline
+checks; investment results remain future work.

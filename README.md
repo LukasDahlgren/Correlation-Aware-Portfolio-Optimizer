@@ -8,9 +8,9 @@ will simulate holdings, rebalancing, and transaction costs.
 
 **Status:** the Python CLI supports Yahoo Finance downloads, help and version
 output. Python APIs load verified snapshots, calculate daily returns and estimate
-training-window correlations and covariance, and solve constrained minimum-variance
-portfolios. The C++ CLI supports help and version output; scheduling and simulation
-are not implemented yet.
+training-window correlations and covariance, solve constrained minimum-variance
+portfolios, and generate calendar-aware rolling target schedules. The C++ CLI
+supports help and version output; simulation is not implemented yet.
 
 ## Getting started
 
@@ -78,12 +78,11 @@ print(statistics.ledoit_wolf_condition_number)
 ```
 
 This short example needs at least two return rows and nonconstant assets. The
-planned strategy will require 252 training returns. Estimates preserve asset
+rolling scheduler requires 252 training returns. Estimates preserve asset
 order and daily units; missing or nonfinite values fail explicitly. Sample
 covariance uses N−1, while Ledoit–Wolf shrinks the N-denominator empirical
 covariance. See [docs/statistics.md](docs/statistics.md) for validation rules,
-numerical tolerances and conditioning diagnostics. Window scheduling is not
-implemented yet.
+numerical tolerances and conditioning diagnostics.
 
 ## Optimize portfolio weights
 
@@ -106,8 +105,41 @@ or invalid output raise `OptimizationError`; invalid inputs raise `ValueError`.
 There is no fallback, clipping or renormalization. Singular covariance matrices
 are accepted, but may have multiple optimal allocations. See
 [docs/optimization.md](docs/optimization.md) for solver settings, diagnostics,
-numerical tolerances and limitations. Scheduling, run bundles and an optimization
-CLI command remain planned.
+numerical tolerances and limitations. Run bundles and an optimization CLI command
+remain planned.
+
+## Generate rolling target schedules
+
+Use a prepared return panel with at least 252 observations through the initial
+valuation close and complete data through the evaluation end. The short download
+example above needs a longer history for this step.
+
+```python
+from datetime import date
+from portfolio_lab.research.walk_forward import generate_target_schedule
+
+schedule = generate_target_schedule(
+    returns,
+    calendar="XNYS",
+    valuation_start_session=date(2024, 1, 25),
+    first_evaluation_session=date(2024, 1, 26),
+    last_evaluation_session=date(2024, 5, 15),
+    max_weight=0.6,
+)
+for signal in schedule.signals:
+    print(signal.signal_session, signal.execution_session)
+    print(signal.ledoit_wolf.weights)
+    print(signal.sample.weights)
+    print(signal.equal_weight)
+```
+
+The initial signal and subsequent exchange month ends each use the latest 252
+returns available at that close. All three strategies execute at the next
+exchange-session close, within the inclusive evaluation range. The initial
+evaluation interval holds cash; new targets first earn the interval after
+execution. No holdings, costs or performance are simulated. See
+[docs/walk-forward.md](docs/walk-forward.md) for an offline example, diagnostics
+and validation rules. This is a Python API; no scheduling CLI command exists yet.
 
 ## Development checks
 
@@ -125,7 +157,7 @@ ctest --test-dir build --output-on-failure
 | `src/portfolio_lab/` | Python package and CLI entry point |
 | `src/portfolio_lab/commands/` | Python CLI command handlers |
 | `src/portfolio_lab/data/` | Yahoo downloads, exchange calendars and snapshot preparation |
-| `src/portfolio_lab/research/` | Training-window statistics and portfolio optimization |
+| `src/portfolio_lab/research/` | Training-window statistics, portfolio optimization and rolling schedules |
 | `cpp/src/` | C++ sources; currently the CLI entry point only |
 | `cpp/include/portfolio/` | Reserved for engine headers |
 | `cpp/tests/` | Reserved for engine and accounting tests |

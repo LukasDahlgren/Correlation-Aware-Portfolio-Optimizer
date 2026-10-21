@@ -6,7 +6,7 @@ See [README.md](README.md) for a short introduction and setup instructions.
 
 Explore how stocks move together, construct diversified portfolios, and test whether their estimated risk benefits survive on later, unseen data after trading costs.
 
-**Status:** Yahoo Finance downloads, verified snapshot loading, daily return calculation, training-window correlation/covariance estimation and constrained minimum-variance optimization are implemented. Scheduling, reporting and simulation remain planned. The sections below describe the intended system unless explicitly marked as available.
+**Status:** Yahoo Finance downloads, verified snapshot loading, daily return calculation, training-window correlation/covariance estimation, constrained minimum-variance optimization and calendar-aware rolling target schedules are implemented. Run bundles, reporting and simulation remain planned. The sections below describe the intended system unless explicitly marked as available.
 
 ## Current progress and next task
 
@@ -23,9 +23,9 @@ Scoped the data/run ignore rules to the repository root so the new Python
 `data/` package is tracked while local snapshots and generated runs stay ignored.
 Verification: all 181 Python tests, Ruff lint/format checks and diff whitespace
 checks pass. C++ checks were not rerun because its sources and build configuration
-did not change. No new blockers; the scheduling task below remains next.
+did not change. Scheduling was subsequently completed as described below.
 
-Last verified implementation: 2026-10-21, technical inspection changes based on `73c78b1`, with 181 Python tests passing (54 optimizer tests), Ruff lint/format checks passing, and the Release C++ build and CTest passing. The locked environment was checked with `uv sync --locked`; no dependencies changed. Inspection consolidated calendar-session generation, aligned downloader real-price validation with preparation, protected Ledoit–Wolf fourth moments against scale underflow/overflow, and added provider-to-optimizer integration checks. A slicing-only isolation test was removed; future-data mutation coverage belongs to the upcoming scheduler. Recheck the current code and rerun checks when continuing; this checkpoint is historical evidence, not a guarantee about later changes.
+Last verified implementation: 2026-10-21, rolling target scheduling, with 213 Python tests passing (32 scheduler cases), Ruff lint/format checks passing, the offline scheduling documentation example executed, and diff whitespace checks passing. The environment was checked with `uv sync --locked`; no dependencies changed. C++ checks were not rerun because its sources and build configuration did not change. Recheck the current code and rerun checks when continuing; this checkpoint is historical evidence, not a guarantee about later changes.
 
 | Implemented | Owning code |
 |---|---|
@@ -36,24 +36,28 @@ Last verified implementation: 2026-10-21, technical inspection changes based on 
 | Training-window Pearson correlation, N−1 sample covariance, Ledoit–Wolf covariance and shrinkage coefficient, with preserved asset order and daily units | `src/portfolio_lab/research/statistics.py` |
 | Complete-input and labelled-matrix validation, scale-aware symmetry/eigenvalue checks, zero-variance rejection and covariance condition numbers | `src/portfolio_lab/research/statistics.py` |
 | SLSQP minimum variance with scaled objective, explicit gradient, long-only budget/cap constraints, independent output checks and solver/constraint diagnostics | `src/portfolio_lab/research/optimization.py` |
+| Calendar-validated initial/month-end signals, fixed 252-return windows, next-session execution dates and matched Ledoit–Wolf/sample/equal-weight targets with diagnostics | `src/portfolio_lab/research/walk_forward.py` |
 | Offline tests for the CLI, downloads, preparation, hand-calculated statistics and analytic optimizer solutions/failures | `tests/unit/test_cli.py`, `tests/unit/test_data.py`, `tests/unit/test_preparation.py`, `tests/unit/test_statistics.py`, `tests/unit/test_optimization.py`, `tests/integration/test_pipeline.py` |
+| Offline scheduling tests for exact windows, exchange timing, common universe/cap, validation failures and future-data mutation isolation | `tests/unit/test_walk_forward.py` |
 
-Usage is documented in [README.md](README.md), [docs/market-data.md](docs/market-data.md), [docs/statistics.md](docs/statistics.md) and [docs/optimization.md](docs/optimization.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
+Usage is documented in [README.md](README.md), [docs/market-data.md](docs/market-data.md), [docs/statistics.md](docs/statistics.md), [docs/optimization.md](docs/optimization.md) and [docs/walk-forward.md](docs/walk-forward.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
 
 **Completed statistics task:** `estimate_statistics(training_returns)` uses only the supplied chronological return window. Sample covariance uses N−1; Ledoit–Wolf uses scikit-learn's centered N-denominator empirical covariance, with common scaling before shrinkage and restoration to daily units to keep fourth moments representable. `validate_covariance` checks labelled matrices and returns the 2-norm condition number. Symmetry errors and negative eigenvalues are tolerated only up to `1e-10 * max(diagonal variance)`; no matrix repair is performed. Singular sample covariance is accepted as a diagnostic, with infinite or very large finite condition numbers. Tests cover known Pearson/sample results, independently hand-calculated partial shrinkage, preparation integration, return-scale invariance, singular inputs and distinct validation failures.
 
 **Completed optimization task:** `minimum_variance(covariance, max_weight=1.0)` accepts either daily covariance estimator, preserves labels and solves the fully invested long-only problem. The real finite cap must be in `(0, 1]`; `asset_count * max_weight < 1` fails before solving. SLSQP starts from equal weights with an objective scaled by the largest variance, an explicit gradient, `ftol=1e-12` and a 1000-iteration limit. Independent output checks enforce dimensions, real finite weights and budget/bound residuals within `1e-8`. Results include recomputed daily variance, solver diagnostics, iteration count, condition number and residuals. Singular PSD inputs are accepted without jitter or a uniqueness guarantee. Accepted roundoff, including tiny near-zero negative quadratic values within the covariance tolerance, is reported without repair. Failed solves and invalid outputs raise `OptimizationError`; no fallback is substituted. Tests cover analytic optima, active bounds, infeasibility, false-success invalid output, both estimators, label order, gradients and common positive scale invariance. See the API documentation for numerical limitations.
 
-**Next task: calendar-aware rolling target schedules.** Add a focused Python scheduling API (proposed: `src/portfolio_lab/research/walk_forward.py`) that composes the available preparation, statistics and optimization APIs:
+**Completed scheduling task:** `generate_target_schedule` accepts daily returns, an exchange calendar, explicit Python-date valuation/evaluation boundaries and a common cap. It validates the whole panel, calendar continuity, boundary sessions and the immediately following first evaluation session. Initial and actual exchange month-end signals use exactly 252 returns through the signal close; an initial month end is deduplicated, and a truncated final month never becomes a false month end. Each `SignalTargets` holds shared signal/execution dates and training start, full statistics, both minimum-variance results and labelled equal weights in the declared asset order. Execution is at the next exchange-session close, including the final evaluation session when applicable; signals that would execute beyond the run are omitted. The first evaluation interval holds cash and new targets first earn the interval after execution. Estimation/solver failures include the signal date and return no partial schedule or fallback. Tests cover independent sample covariance checks, exactly 252/insufficient observations, holiday/month-end timing, matched strategies, run-end limits, validation and unchanged past estimates/weights after mutation of all future returns. The API performs no file I/O, holdings replay, costs or capital resets.
 
-1. Accept a complete calendar-validated return panel and explicit valuation/evaluation boundaries. Generate the initial valuation-close signal and subsequent exchange month-end signals, deduplicating overlaps. Use the actual exchange calendar so a truncated month is not mistaken for month end. Require 252 observed training returns ending at each signal, with no future rows or silent shortening.
-2. Produce labelled target weights and per-signal estimates/solver diagnostics for Ledoit–Wolf minimum variance, sample minimum variance and equal-weight rebalancing. Validate the common cap and preserve the declared universe. Keep this API independent of file I/O and replay.
-3. Associate each signal with the next exchange-session execution close, strictly within the evaluation range. Document the initial cash interval and that new targets first earn the following interval; do not simulate holdings or reset capital. Surface failures with their signal date and do not substitute weights.
-4. Add offline synthetic tests for 252-row slices, initial/month-end overlap, holidays, missing sessions, insufficient history, run-end execution limits and unchanged past weights after mutation of all future returns. Verify baseline dates and universe match the optimized schedules.
+**Next task: versioned run-bundle contracts and a tiny accounting fixture.** Make the section 6 Python–C++ boundary concrete before implementing replay:
 
-**Next-task completion criteria:** the pure scheduling API and offline tests are implemented; Python tests and Ruff checks pass; README/API usage and this section describe the available schedules and following task. Keep new CLI commands, versioned file bundles, simulation and reporting outside this scheduling step. No new dependency is expected.
+1. Define schema-version-1 manifest and CSV contracts under `contracts/`, including required fields, asset order, inclusive evaluation dates, CSV precision, relative paths and validation errors. Reconcile the illustrative section 6 schema with the available schedule API; record signal dates in targets and independently derive/check next-session execution dates.
+2. Add focused Python bundle writing/loading APIs for a selected strategy's targets, evaluation returns and per-signal diagnostics. Record provenance/configuration/software hashes and declared universe/holdout policy. Reject invalid or inconsistent bundles; do not overwrite an existing run or invent missing targets. Keep network access and simulation outside these APIs.
+3. Add a redistributable two-asset fixture and a hand-worked example showing initial cash, next-close execution, subsequent asset returns, holdings drift and self-financing costs. The tiny fixture can use explicit fixed signals; it need not contain 252 training observations because it tests the replay interface rather than estimation.
+4. Add only focused offline round-trip and invalid-contract tests, verify preserved values/order/timing, and update usage documentation and this progress section. Keep new CLI commands and the Python/C++ replay implementations for later tasks.
 
-**Remaining work and blockers:** no known blocker for scheduling. The statistics and optimizer APIs do not enforce a 252-return history or exchange-calendar completeness; callers currently select an observed training window from prepared data. Calendar-aware scheduling, plotting, versioned run bundles, Python reference replay, C++ accounting and new CLI commands remain unimplemented. Section 5 defines the methods, and section 12 lists broader test requirements. Python tests, Ruff, the C++ build/CTest and diff inspection passed for this inspection; no investment-performance claim has been evaluated.
+**Next-task completion criteria:** documented versioned contracts, a verified offline bundle round trip and the hand-calculated fixture are available; Python tests and Ruff checks pass; the following task is the independent Python reference replay. Reuse installed dependencies unless a concrete need is demonstrated.
+
+**Remaining work and blockers:** no known blocker for run-bundle contracts. The low-level statistics and optimizer APIs remain caller-controlled; the new scheduler enforces 252-return windows and calendar completeness. Plotting, versioned run bundles, Python reference replay, C++ accounting and new CLI commands remain unimplemented. Continuous evaluation/accounting and future-return equity isolation have not yet been tested because replay does not exist. Section 5 defines the methods, and section 12 lists broader test requirements. No investment-performance claim has been evaluated.
 
 **Accepted development scope:** Yahoo Finance, a declared fixed universe, one calendar/currency, and survivorship/selection bias accepted and labelled. Keep downloaded data out of Git. Permanent asset IDs, point-in-time membership and delisting treatment are still future work.
 
@@ -79,7 +83,7 @@ ctest --test-dir build --output-on-failure
 
 `uv sync` creates the local `.venv` and installs NumPy, pandas, SciPy, scikit-learn, matplotlib, yfinance, and exchange-calendars, plus pytest and Ruff for development. `uv.lock` records the resolved versions; commit it when updating dependencies. To add a dependency, use `uv add PACKAGE` (or `uv add --dev PACKAGE` for development tools).
 
-The Python package lives in `src/portfolio_lab/`, and the C++ executable starts in `cpp/src/main.cpp`. The Python CLI supports `download`, help and version output; preparation, statistics and optimization APIs are used directly from Python. The C++ CLI supports help and version output only. C++ parsing and test libraries will be added when the engine needs them. Keep local market data in `data/` and generated run bundles in `runs/`; both are ignored by Git, along with environments, builds, and credentials. Offline test fixtures belong in `tests/fixtures/` so they can be committed.
+The Python package lives in `src/portfolio_lab/`, and the C++ executable starts in `cpp/src/main.cpp`. The Python CLI supports `download`, help and version output; preparation, statistics, optimization and scheduling APIs are used directly from Python. The C++ CLI supports help and version output only. C++ parsing and test libraries will be added when the engine needs them. Keep local market data in `data/` and generated run bundles in `runs/`; both are ignored by Git, along with environments, builds, and credentials. Offline test fixtures belong in `tests/fixtures/` so they can be committed.
 
 ## 1. Project idea
 
@@ -382,7 +386,7 @@ The proportional cost combines an assumed fee/slippage allowance. It does not mo
 
 ### Separate estimation from evaluation
 
-Use chronological data only. Do not shuffle observations or apply random train/test splits. [TimeSeriesSplit](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html) documents the future-to-past leakage problem and provides ordered splits, but the project still needs its own trading-session and execution scheduler.
+Use chronological data only. Do not shuffle observations or apply random train/test splits. [TimeSeriesSplit](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html) documents the future-to-past leakage problem and provides ordered splits. The project's calendar-aware signal/execution scheduler is available through [docs/walk-forward.md](docs/walk-forward.md); continuous holdings replay remains planned.
 
 1. **Define the universe and protocol.** Record the calendar, return convention, training window, cap, rebalancing rule, cost cases, baselines, and primary evaluation measure before the final evaluation.
 2. **Reserve the final holdout by date.** A practical starting plan is at least five years of data with the final 12 months reserved, provided sufficient training history remains. Choose explicit boundaries once, before inspecting holdout results.
@@ -484,7 +488,8 @@ corr-aware-portfolio-optimizer/
 │   └── research/
 │       ├── __init__.py
 │       ├── statistics.py
-│       └── optimization.py
+│       ├── optimization.py
+│       └── walk_forward.py
 ├── cpp/
 │   ├── include/portfolio/     # Reserved: engine types and interfaces
 │   ├── src/
@@ -500,7 +505,8 @@ corr-aware-portfolio-optimizer/
 └── docs/
     ├── market-data.md
     ├── statistics.md
-    └── optimization.md
+    ├── optimization.md
+    └── walk-forward.md
 ```
 
 Git does not retain the ignored `data/` and `runs/` directories; create them locally
@@ -508,7 +514,7 @@ when needed. Import Python APIs from their owning `data` or `research` module;
 CLI entry points are unchanged. Pytest discovers both test groups under `tests/`
 without additional configuration.
 
-Planned additions include `research/walk_forward.py`, `engine_client.py`, `metrics.py`,
+Planned additions include run-bundle APIs, `engine_client.py`, `metrics.py`,
 `reporting.py`, a Python reference simulator, engine/cost headers and sources,
 manifest and CSV contracts, demo/research configurations, and methodology and
 experiment-log documents. Add these with their implementing task rather than

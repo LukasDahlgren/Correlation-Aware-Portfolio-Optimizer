@@ -77,8 +77,9 @@ the supplied prices. Request boundaries are checked by the snapshot loader;
 direct calculation checks the interval from the first to the last supplied date.
 
 For example, prices `[100, 102, 99.96]` produce decimal returns `[0.02, -0.02]`.
-The DataFrame is ready for subsequent correlation/covariance calculations. The
-planned `prepare` CLI command, optimization and simulation remain future work.
+The DataFrame is ready for the statistics, optimization and
+[rolling scheduling](walk-forward.md) Python APIs. The `prepare` CLI command and
+simulation remain planned.
 
 ## Accepted development limits
 

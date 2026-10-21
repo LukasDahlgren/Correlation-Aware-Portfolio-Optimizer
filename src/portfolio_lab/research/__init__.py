@@ -1,1 +1,1 @@
-"""Training-window statistics and portfolio optimization."""
+"""Training-window statistics, portfolio optimization and rolling schedules."""
