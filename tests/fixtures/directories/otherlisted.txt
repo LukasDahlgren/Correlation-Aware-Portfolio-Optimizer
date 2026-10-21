@@ -1,0 +1,4 @@
+ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol
+OMEG.A|Invented Omega Class A|N|OMEG.A|N|100|N|OMEG.A
+UNKN|Invented Unclassified Security|U|UNKN|N|100|N|UNKN
+File Creation Time: 1020202617:04|||||||

@@ -6,9 +6,35 @@ See [README.md](README.md) for a short introduction and setup instructions.
 
 Explore how stocks move together, construct diversified portfolios, and test whether their estimated risk benefits survive on later, unseen data after trading costs.
 
-**Status:** Yahoo Finance downloads, verified snapshot loading, daily return calculation, training-window correlation/covariance estimation, constrained minimum-variance optimization, calendar-aware rolling target schedules and version-1 input bundles are implemented. A tests-only independent Python reference replay matches hand-calculated ledgers and verifies timing/accounting invariants. Production C++ replay and reporting remain planned. The sections below describe the intended system unless explicitly marked as available.
+**Status:** Nasdaq Trader current-directory discovery with verified snapshots, Yahoo Finance downloads, verified snapshot loading, daily return calculation, training-window correlation/covariance estimation, constrained minimum-variance optimization, calendar-aware rolling target schedules and version-1 input bundles are implemented. A tests-only independent Python reference replay matches hand-calculated ledgers and verifies timing/accounting invariants. Production C++ replay and reporting remain planned. The sections below describe the intended system unless explicitly marked as available.
 
 ## Current progress and next task
+
+**Completed expansion Phase 1 (2026-10-21):** added
+`portfolio_lab.data.discovery` with strict Nasdaq/other-listings parsing,
+two-file HTTPS acquisition, exact raw-byte retention, deterministic normalized
+records, UTC retrieval time, source creation labels/URLs/parser version and
+SHA-256 checksums. The loader reparses raw sources and compares normalized
+records and provenance, rejecting malformed/incomplete/conflicting snapshots.
+Unknown evidence is preserved; common-share classification and provider mapping
+remain null. Real trailing name spaces and legacy footer widths are retained
+under explicit tested rules. There is no new CLI, price download or eligibility
+inference. See [docs/market-discovery.md](docs/market-discovery.md).
+
+A real-source download/load smoke check saved 13,293 listings (5,622 Nasdaq,
+7,671 other) in ignored `data/nasdaq/discovery-smoke-2026-10-21-v1/`, retrieved
+at `2026-10-21T14:51:38.387005+00:00`. Both source labels are 2026-10-21 10:01,
+timezone unknown. These are directory records, not eligible ordinary stocks.
+Only invented source fixtures are included in the repository. Public access was verified; usage scope
+and redistribution limitations are documented, with broader other-exchange
+usage still requiring separate rights review. Existing price/replay artifacts
+and the reserved holdout are unchanged.
+
+Verification: 82 focused discovery tests and the full Python suite (366 tests)
+pass, as do Ruff lint/format and diff whitespace checks. No dependencies changed.
+C++ checks were not rerun because its sources/build configuration did not change.
+This is the latest implementation checkpoint; the earlier checkpoints below
+remain historical evidence.
 
 **Structure update (2026-10-21):** created the reserved `configs/`, `contracts/`,
 `cpp/include/portfolio/`, `cpp/tests/`, `tests/fixtures/` and `notebooks/` folders
@@ -25,7 +51,7 @@ Verification: all 181 Python tests, Ruff lint/format checks and diff whitespace
 checks pass. C++ checks were not rerun because its sources and build configuration
 did not change. Scheduling was subsequently completed as described below.
 
-Last verified implementation: 2026-10-21, independent Python reference replay,
+Earlier implementation checkpoint: 2026-10-21, independent Python reference replay,
 with 284 Python tests passing (28 reference cases), Ruff lint/format checks
 passing and diff whitespace checks passing. Every field of the three golden
 ledgers matches within the declared currency tolerance. Synthetic tests exercise
@@ -40,6 +66,7 @@ historical evidence, not a guarantee about later changes.
 | Implemented | Owning code |
 |---|---|
 | CLI parser construction and command-handler dispatch | `src/portfolio_lab/cli.py`, `src/portfolio_lab/commands/` |
+| Current Nasdaq/other-exchange directory discovery, deterministic raw/normalized snapshots and independent hash/reparse validation | `src/portfolio_lab/data/discovery.py`, `tests/unit/test_discovery.py` |
 | Yahoo daily downloads, calendar/currency validation and snapshots with provenance/checksums | `src/portfolio_lab/data/yahoo.py` |
 | Shared exchange-session ranges for downloads and preparation | `src/portfolio_lab/data/calendar.py` |
 | Verified snapshot loading and decimal daily returns, without filling gaps or reapplying dividends | `src/portfolio_lab/data/preparation.py` |
@@ -54,7 +81,7 @@ historical evidence, not a guarantee about later changes.
 | Offline scheduling tests for exact windows, exchange timing, common universe/cap, validation failures and future-data mutation isolation | `tests/unit/test_walk_forward.py` |
 | Offline bundle round trips for all three scheduled strategies, invalid contracts and hand-worked ledger reconciliation | `tests/unit/test_run_bundle.py` |
 
-Usage is documented in [README.md](README.md), [docs/market-data.md](docs/market-data.md), [docs/statistics.md](docs/statistics.md), [docs/optimization.md](docs/optimization.md), [docs/walk-forward.md](docs/walk-forward.md), [docs/run-bundles.md](docs/run-bundles.md) and [docs/reference-replay.md](docs/reference-replay.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
+Usage is documented in [README.md](README.md), [docs/market-discovery.md](docs/market-discovery.md), [docs/market-data.md](docs/market-data.md), [docs/statistics.md](docs/statistics.md), [docs/optimization.md](docs/optimization.md), [docs/walk-forward.md](docs/walk-forward.md), [docs/run-bundles.md](docs/run-bundles.md) and [docs/reference-replay.md](docs/reference-replay.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
 
 **Completed statistics task:** `estimate_statistics(training_returns)` uses only the supplied chronological return window. Sample covariance uses N−1; Ledoit–Wolf uses scikit-learn's centered N-denominator empirical covariance, with common scaling before shrinkage and restoration to daily units to keep fourth moments representable. `validate_covariance` checks labelled matrices and returns the 2-norm condition number. Symmetry errors and negative eigenvalues are tolerated only up to `1e-10 * max(diagonal variance)`; no matrix repair is performed. Singular sample covariance is accepted as a diagnostic, with infinite or very large finite condition numbers. Tests cover known Pearson/sample results, independently hand-calculated partial shrinkage, preparation integration, return-scale invariance, singular inputs and distinct validation failures.
 
@@ -81,7 +108,27 @@ All assets appear in daily holdings and scheduled trade vectors, including
 zeros. This is an independent test oracle, not a production Python simulator.
 See `docs/reference-replay.md` for the API, numerical limitations and evidence.
 
-**Next task: first C++ replay vertical slice with ledger parity.**
+**Priority update (2026-10-21): market-sourced universe expansion.** The user
+wants stock discovery and selection rules to replace manually chosen names.
+[UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md) defines the staged work.
+Phase 1 discovery is implemented and verified above. The existing Python
+reference supports exploratory baseline runs; C++ remains the production replay
+goal, deferred while expansion begins. The user scoped this implementation to
+Phase 1; eligibility, experiments and subset selection remain separate tasks.
+
+**Next task: classification policy and training-only eligibility (expansion
+Phase 2).** Establish a source/policy that can positively identify ordinary
+common shares; ETF=false and directory presence alone are insufficient. Declare
+pilot decision dates, compatible currency/calendar and activity-data conventions,
+request/retry limits and ranking settings before performance inspection. Add an
+explicit audited eligibility API and cached history/activity support; unknown
+classification and fetch failures must remain visible with reasons. Select the
+pilot mechanically from initial training data only, with future-data mutation
+tests and a frozen membership audit. Fail if fewer than 30 qualify. Do not
+invent historical membership, repair provider symbols or tune against the
+reserved holdout. Later experiment/selection gates remain in the expansion plan.
+
+**Deferred engineering task: first C++ replay vertical slice with ledger parity.**
 
 1. Add typed inputs/state and a numerical replay engine independent of CLI/file
    parsing. Preserve the section 7 event order, arbitrary asset counts, zero
@@ -98,7 +145,7 @@ See `docs/reference-replay.md` for the API, numerical limitations and evidence.
    seeded multiasset cases. Include failures, future-return isolation and state
    continuity; run appropriate Python, CMake/CTest and sanitizer checks.
 
-**Next-task completion criteria:** Python can invoke C++ on an offline bundle
+**C++ task completion criteria:** Python can invoke C++ on an offline bundle
 and validate complete successful outputs; all ledger fields agree with the
 reference and hand calculations within the declared tolerance; accounting,
 timing and invalid-input tests pass. Update usage docs and this checkpoint.
@@ -128,7 +175,12 @@ Neither a subset selector nor a broadly validated strategy is implemented yet.
 The broader universe, subset rules and fresh experiment protocol remain to be
 specified; do not freeze a strategy from the two-stock diagnostics.
 
-**Remaining work and blockers:** no known blocker for the C++ vertical slice.
+**Remaining work and blockers:** Phase 1 discovery is verified. Ordinary-share
+classification coverage, eligibility/activity inputs, pilot dates and the new
+experiment protocol must be resolved at the expansion plan's stated gates before
+Phase 2 and broader experiments. Current directory data cannot support historical
+membership or delisting claims; broader data usage rights need separate review.
+There is no known blocker for the deferred C++ slice.
 The reference's continuous accounting and future-return isolation are verified
 on synthetic inputs; production C++ accounting, output parsing/status, plotting,
 reporting and new production CLI commands remain unimplemented. The low-level
@@ -158,8 +210,8 @@ continuation. Source snapshot/bundle hashes, exact development return agreement,
 all six replays' ledger reconciliation, saved-result verification and unchanged
 original inputs were checked. The script's lint/format checks pass. No production
 code changed; the last application-suite checkpoint remains 284 passing tests.
-The 2025 holdout was not replayed or used for tuning. C++ parity is still the next
-implementation; these reference results do not establish production-engine
+The 2025 holdout was not replayed or used for tuning. C++ parity remains
+unimplemented; these reference results do not establish production-engine
 correctness or a successful investment strategy.
 
 **Exploratory optimization diagnostic (2026-10-21):** ran the verified local
@@ -282,14 +334,14 @@ Analyze **returns**, not correlations between raw price levels. Correlation meas
 
 | Item | Initial choice |
 |---|---|
-| Universe | Fixed, explicitly listed set of 10–30 stocks; support two assets in tests and demonstrations |
+| Universe | Planned 30-stock pilot selected from a market directory by declared rules; fixed membership for the first broader baseline; see `UNIVERSE_EXPANSION_PLAN.md` |
 | Market | One exchange calendar and one currency |
 | Data | Daily close-to-close total returns derived from consistently adjusted closing prices |
 | Portfolio | Long only, fully invested after deployment, fractional exposures |
 | Main strategy | Constrained minimum variance using shrinkage covariance |
 | Rebalancing | Monthly; signal at month-end close, execution at the next trading session's close |
 | Estimation window | Trailing 252 daily returns; require 253 price observations |
-| Constraints | Weights sum to 1; each weight between 0 and 20% |
+| Constraints | Weights sum to 1; initial expansion baseline uses `max_weight=1.0`; additional concentration caps remain deferred |
 | Costs | Configurable proportional cost on both purchases and sales; initial illustrative case: 10 basis points per traded notional |
 | Starting capital | 100,000 units of the selected currency |
 | Evaluation | Chronological development period followed by a locked final holdout |
@@ -630,6 +682,7 @@ corr-aware-portfolio-optimizer/
 │   ├── data/
 │   │   ├── __init__.py
 │   │   ├── calendar.py
+│   │   ├── discovery.py        # Current directories and validated snapshots
 │   │   ├── preparation.py
 │   │   └── yahoo.py
 │   └── research/
@@ -653,6 +706,7 @@ corr-aware-portfolio-optimizer/
 ├── data/                      # Local snapshots; ignored by Git
 ├── runs/                      # Generated run bundles; ignored by Git
 └── docs/
+    ├── market-discovery.md
     ├── market-data.md
     ├── statistics.md
     ├── optimization.md

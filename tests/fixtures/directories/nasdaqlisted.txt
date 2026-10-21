@@ -1,0 +1,5 @@
+Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares
+ZZZX|Invented Test Company|S|Y||100|N|N
+ALPH|Invented Alpha Common Stock|Q|N|N|100|N|N
+BETF|Invented Basket ETF|G|N|N|100|Y|N
+File Creation Time: 1020202617:03|||||||

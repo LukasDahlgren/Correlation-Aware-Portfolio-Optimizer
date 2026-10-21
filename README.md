@@ -10,9 +10,17 @@ will simulate holdings, rebalancing, and transaction costs.
 output. Python APIs load verified snapshots, calculate daily returns and estimate
 training-window correlations and covariance, solve constrained minimum-variance
 portfolios, generate calendar-aware rolling target schedules, and save/load
-validated version-1 run bundles. A tiny fixture documents hand-worked accounting.
+validated version-1 run bundles. Nasdaq Trader directory APIs discover current
+listings and save/load verified raw and normalized snapshots. A tiny fixture
+documents hand-worked accounting.
 A tests-only Python reference replays bundles against hand-calculated accounting.
 The C++ CLI supports help and version output; C++ simulation is not implemented yet.
+
+Market-directory discovery (expansion Phase 1) is implemented. Next work is an
+explicit classification/eligibility policy and training-only pilot selection,
+followed by broader portfolio baselines. See
+[UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md) and
+[PROJECT_PLAN.md](PROJECT_PLAN.md). Eligibility and subset selection remain planned.
 
 ## Getting started
 
@@ -26,6 +34,26 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ./build/portfolio_sim --help
 ```
+
+## Discover current market listings
+
+Use the Python API to download both Nasdaq Trader directory files into a new
+local snapshot, then verify it offline:
+
+```python
+from pathlib import Path
+from portfolio_lab.data.discovery import download_nasdaq_snapshot, load_nasdaq_snapshot
+
+path = download_nasdaq_snapshot(Path("data/nasdaq/my-snapshot"))
+snapshot = load_nasdaq_snapshot(path)
+print(len(snapshot.records))
+```
+
+Records preserve source identifiers, exchange/ETF/test evidence and unknown
+classifications. This discovers current listings; it does not establish ordinary
+shares, historical membership or provider mappings. No prices are downloaded.
+See [docs/market-discovery.md](docs/market-discovery.md) for the snapshot contract,
+access conditions and verified real-source check. There is no discovery CLI.
 
 ## Download market data
 
@@ -155,7 +183,7 @@ The [tiny accounting fixture](tests/fixtures/tiny_accounting/README.md) contains
 hand-calculated expected costs, holdings and trades. The independent Python
 reference replay verifies these ledgers, delayed execution, drift and
 self-financing costs. See [docs/reference-replay.md](docs/reference-replay.md)
-for the tests-only API and numerical policy. C++ simulation is the next work;
+for the tests-only API and numerical policy. C++ simulation remains planned;
 no strategy performance has been evaluated.
 
 ## Development checks

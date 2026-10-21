@@ -1,5 +1,9 @@
 # Yahoo Finance development data
 
+For current market listings before price acquisition, see the separate
+[discovery API](market-discovery.md). It does not establish price-provider
+mappings or ordinary-share eligibility.
+
 Install the locked dependencies with `uv sync --locked`. The `download` command
 uses yfinance without an API key:
 
