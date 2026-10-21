@@ -62,6 +62,29 @@ Usage is documented in [README.md](README.md), [docs/market-data.md](docs/market
 
 **Next-task completion criteria:** independent reference equity, holdings, trades and costs agree with the hand-calculated fixture within `1e-8 + 1e-10 * max(abs(a), abs(b))`; targeted timing/accounting invariants pass; Python tests and Ruff checks pass; the following task is C++ replay with ledger parity. Reuse installed dependencies unless a concrete need is demonstrated.
 
+**Research direction clarification (2026-10-21):** the user wants to supply many
+candidate stocks and investigate sets of stocks to combine, then optimize the
+weights within those sets. AAPL/MSFT is a mechanics demonstration only; do not
+generalize strategy quality or select a weight cap from that pair. Use the
+long-only, fully invested `max_weight=1.0` baseline for the next experiment;
+existing 60%-cap snapshots/runs remain historical artifacts and must not be
+overwritten. This changes the next experiment's intended configuration, not the
+already saved bundles. Defer cap comparison and procedure selection until a
+broader research universe and evaluation protocol have been declared.
+
+The reference replay must support arbitrary asset counts, including zero target
+weights and trades out of assets when the selected set changes. Verify accounting
+on small examples before evaluating a declared broader fixed-universe baseline.
+The subsequent selection layer must choose candidate sets separately inside each
+training window, then optimize their weights and evaluate the entire procedure
+on subsequent sessions after costs. Compare against equal weighting and
+minimum variance over the full candidate universe on matched dates; low training
+correlation alone is not an out-of-sample success criterion. Record all searches,
+avoid choosing sets using future outcomes, and keep final holdout data separate.
+Neither a subset selector nor a broadly validated strategy is implemented yet.
+The broader universe, subset rules and fresh experiment protocol remain to be
+specified; do not freeze a strategy from the two-stock diagnostics.
+
 **Remaining work and blockers:** no known blocker for reference replay. The low-level statistics and optimizer APIs remain caller-controlled; the scheduler enforces 252-return windows and calendar completeness. Plotting, Python reference replay, C++ accounting/output parsing and new CLI commands remain unimplemented. Continuous evaluation/accounting and future-return equity isolation have not yet been tested because replay does not exist. Section 5 defines the methods, and section 12 lists broader test requirements. No investment-performance claim has been evaluated.
 
 **Exploratory optimization diagnostic (2026-10-21):** ran the verified local
@@ -669,7 +692,7 @@ Historical correlations can rise during stressed periods, and covariance estimat
 1. **More reliable research data:** point-in-time universes, delisting treatment, multiple data checks, and explicitly handled corporate actions.
 2. **Weight stability:** turnover penalties such as `λ × ||w - w_reference||₁`, sector caps, and rebalance thresholds. Define the reference weights and forecast trade timing before implementation.
 3. **Alternative risk allocation:** risk parity, clustering, hierarchical risk parity, robust covariance, and downside-risk objectives, each evaluated with the same protocol.
-4. **Train-only subset selection:** choose two or more assets through low-correlation screening or clustering inside each training window. Account for repeated searches and compare with the full-universe baseline.
+4. **Train-only subset selection:** the user's intended research direction is to supply many candidate stocks and find sets to combine. After replay correctness and broader full-universe baselines, add an explicit selection layer inside each training window, followed by weight optimization. Candidate approaches such as low-correlation screening or clustering remain to be chosen and evaluated. Account for repeated searches, save chosen sets and zero weights for excluded assets, and compare with full-universe baselines. Do not generalize from the two-stock mechanics example or choose sets from later outcomes; defer cap tuning until this broader evaluation protocol is declared.
 5. **Richer execution:** separate fees/spreads, integer shares, cash residuals, liquidity limits, and realistic prices. Add explicit dividend cash flows only when moving away from the synthetic total-return model.
 6. **Multi-currency portfolios:** FX returns, base-currency accounting, and currency exposure reporting.
 7. **Uncertainty analysis:** block-bootstrap intervals, regime breakdowns, sensitivity to training length, and an explicit record of all tested strategies.
