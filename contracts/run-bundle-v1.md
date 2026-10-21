@@ -1,8 +1,9 @@
 # Run input contract, version 1
 
 This is the normative input contract implemented by
-`portfolio_lab.run_bundle.load_run_bundle` and `write_run_bundle`. The C++ reader
-and replay outputs remain planned. Invalid bundles raise `ValueError` with the
+`portfolio_lab.run_bundle.load_run_bundle` and `write_run_bundle`. The implemented
+[native replay boundary](replay-v1.md) uses a derived request after Python validates
+this complete research contract. Invalid bundles raise `ValueError` with the
 failed field, file or invariant. No weights, missing observations or diagnostics
 are inferred or repaired. An existing writer destination raises `FileExistsError`.
 
@@ -91,8 +92,8 @@ and provide truthful records. The API checks the format, not their authenticity.
 `software` contains exactly `revision` (nonempty revision string),
 `working_tree_dirty` (boolean), `source_sha256` and `lockfile_sha256` (digests).
 Record the actual code used, including uncommitted edits, and define the source
-hash recipe in source metadata. Compiler/build identity belongs to the future
-C++ result contract, since no engine has run when inputs are written.
+hash recipe in source metadata. Compiler/build identity belongs to the
+[native result contract](replay-v1.md), since no engine has run when inputs are written.
 
 `experiment` contains exactly:
 
@@ -166,15 +167,15 @@ recorded as a diagnostic, not used as an asset filter or proof of optimality.
 
 ## Replay boundary
 
-The input APIs do not implement replay. The future engine must start in cash,
-apply existing holdings' returns before each close's trades, charge both buys and
-sells using the self-financing equation in `PROJECT_PLAN.md` section 7, carry
-drift between signals and avoid terminal liquidation. It must consume validated
-inputs and reject unsupported versions. Future output ledgers/status are still
-specified provisionally in section 6 of the plan, not implemented here.
+The input APIs do not implement replay. The implemented C++ engine starts in cash,
+applies existing holdings' returns before each close's trades, charges both buys and
+sells using the self-financing equation in `PROJECT_PLAN.md` section 7, carries
+drift between signals and avoids terminal liquidation. It consumes a
+[validated native request](replay-v1.md), rejecting unsupported versions. Calendar,
+strategy, estimator and research policy validation remain in Python.
 
 The committed `tests/fixtures/tiny_accounting/` example supplies independent
 hand-calculated accounting expectations. The tests-only Python reference now
 matches those ledgers; see [docs/reference-replay.md](../docs/reference-replay.md)
-for its API and numerical policy. Production C++ replay and output files remain
-planned.
+for its API and numerical policy. C++ replay/output files and Python reconciliation
+are now implemented and verified against that independent reference.

@@ -7,7 +7,8 @@ A real 30-stock pilot is frozen for 2023-12-29, with retained classification,
 mapping/activity evidence and raw-source replay. It accepts current-list bias.
 Matched 2024 broader baselines are verified with the Python reference; historical
 eligibility and stock-set selection remain planned.
-C++ remains the intended production simulation engine. See
+C++ replay and Python output validation are now implemented and verified on
+offline fixtures; the Phase 3 market comparison remains its recorded reference run. See
 [docs/market-discovery.md](docs/market-discovery.md) and
 [docs/pilot-selection.md](docs/pilot-selection.md) for contracts and limitations.
 
@@ -44,7 +45,7 @@ reference replay. Reference ledgers match the hand-calculated fixture. Phase 1
 adds validated Nasdaq Trader directory snapshots. Phase 2 adds classification,
 training-only eligibility/ranking, frozen pilot snapshots and evaluation-data
 audits. Phase 3 adds matched 2024 baseline comparisons and full reference ledgers.
-The latest checkpoint is 511 passing tests. Real pilot inputs, selection replay
+The latest checkpoint is 552 passing tests, including native replay parity. Real pilot inputs, selection replay
 and exploratory baseline accounting are verified; correlation-based stock-set
 selection remains untested.
 
@@ -78,7 +79,7 @@ performance.
 | Rebalancing | Initial allocation, then exchange month ends; execution at next session's close |
 | Weight baseline | Long only, fully invested, `max_weight=1.0`; no additional concentration cap |
 | Costs | Matched 0 and 10 bps per side, including initial deployment |
-| Replay | Existing Python reference for exploratory work; C++ parity remains pending |
+| Replay | C++ replay with verified offline ledger parity; Python reference remains the independent oracle |
 
 The directory source is a discovery input, not proof of ordinary-share status or
 historical availability. The traded-value proxy needs compatible price/volume
@@ -218,7 +219,8 @@ Raw-source, target and full-ledger/metric replay are verified. These results
 remain a current-list-biased development observation, not a strategy-success
 claim. No cap/subset tuning or reserved 2025 daily observations were used.
 See [docs/pilot-baselines.md](docs/pilot-baselines.md) for protocol, metrics,
-provenance, limitations and reproducible stages. Production C++ parity is pending.
+provenance, limitations and reproducible stages. C++ parity is now independently
+verified on offline fixtures; the recorded market outputs were not rerun.
 
 ## Phase 4: historical eligibility and data-contract requirements
 
@@ -275,10 +277,14 @@ already inspected 2021–2024 results cannot be relabelled as an untouched test.
 A new protocol must explicitly decide which holdout and data history support
 its claims; do not assume current listings make a 2025 test unbiased.
 
-C++ replay remains a separate engineering task using the reference's complete
-ledgers as the oracle. Production-result claims still require that parity and
-output validation. Keep market discovery, subset research and C++ accounting
-changes in separate reviewable tasks.
+The separate C++ replay vertical slice is now implemented and matches the
+reference's complete ledgers and hand calculations on offline fixtures. Python
+validates the complete research bundle/calendar, invokes the engine through a
+versioned native request and reconciles every output field. See
+[docs/cpp-replay.md](docs/cpp-replay.md). This does not execute a final holdout or
+rerun the market comparison. Reusable C++ experiment orchestration remains next
+under the user's implementation-first priority. Historical-source feasibility
+and subset research remain separate gates.
 
 ## Completion checks and open decisions
 

@@ -1,7 +1,7 @@
 # Independent Python reference replay
 
 `tests/reference_replay.py` is a deliberately small accounting oracle for testing
-the future C++ engine. It shares the version-1 input reader, but no simulation
+the C++ engine. It shares the version-1 input reader, but no simulation
 logic with that engine. It is not part of the installed `portfolio_lab` package
 and does not add a production replay command.
 
@@ -99,10 +99,11 @@ exercise 1, 5 and 20 assets. All three scheduled strategies are also exported,
 loaded and replayed continuously over 46 sessions and four signals with five
 synthetic assets.
 
-The next implementation is C++ replay, compared against every ledger field from
-this reference and the independent hand calculations. Production result files,
-status validation and production reporting remain future work. These accounting tests do not establish a successful investment strategy.
-
+C++ replay now matches the hand-calculated fixture and this independent oracle
+on synthetic multiasset cases and all scheduled strategies. See
+[the native replay guide](cpp-replay.md) for output validation and sanitizer checks.
+The reference remains tests-only; production Python never falls back to it when
+C++ fails. These accounting tests do not establish a successful strategy.
 
 ## Broader development experiment
 
@@ -110,4 +111,5 @@ Phase 3's [fixed-pilot baseline comparison](pilot-baselines.md) now uses this
 oracle explicitly from an experiment script, preserving its tests-only status.
 Six matched 2024 runs over 30 securities retain and reproduce every ledger field,
 with source/configuration/code hashes. The result is exploratory evidence with
-current-directory bias; production C++ replay and output validation remain pending.
+current-directory bias. The later C++ implementation is verified separately on
+offline fixtures without rerunning or tuning these market experiments.

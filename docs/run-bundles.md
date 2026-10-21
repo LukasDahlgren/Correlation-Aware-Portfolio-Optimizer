@@ -3,7 +3,7 @@
 `portfolio_lab.run_bundle` writes and loads version-1 bundles for a single
 strategy. A bundle contains evaluation returns, complete dated targets, selected
 estimator/solver diagnostics and the experiment's provenance. It does not replay
-holdings or measure performance. C++ parsing and new CLI commands remain planned.
+holdings or measure performance. The separate [C++ replay API/CLI](cpp-replay.md) consumes validated bundles.
 The normative format is [contracts/run-bundle-v1.md](../contracts/run-bundle-v1.md).
 
 Inspect the tiny offline fixture from the repository root:
@@ -139,7 +139,7 @@ an interrupted write makes the directory incomplete.
 
 The [independent Python reference replay](reference-replay.md) now matches the
 hand-worked fixture and verifies timing/accounting invariants. C++ replay with
-full ledger parity remains the production implementation goal. The exploratory
+full ledger parity is now available through the [validated boundary](cpp-replay.md). The exploratory
 [fixed-pilot comparison](pilot-baselines.md) now exports six matched bundles and
 replays them through the tests-only reference. It retains full ledgers and source
 provenance, with current-directory bias and no production-performance claim.

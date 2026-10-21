@@ -6,8 +6,8 @@ and compare their risk against equal weighting on unseen data, after trading cos
 Python will handle data preparation, statistics, optimization, and reports. C++17
 will simulate holdings, rebalancing, and transaction costs.
 
-**Status:** the Python CLI supports Yahoo Finance downloads, help and version
-output. Python APIs load verified snapshots, calculate daily returns and estimate
+**Status:** the Python CLI supports Yahoo Finance downloads and validated C++
+replay, plus help and version output. Python APIs load verified snapshots, calculate daily returns and estimate
 training-window correlations and covariance, solve constrained minimum-variance
 portfolios, generate calendar-aware rolling target schedules, and save/load
 validated version-1 run bundles. Nasdaq Trader directory APIs discover current
@@ -16,7 +16,8 @@ validate explicit classifications and training/activity data, rank candidates,
 and save/load frozen pilot audits. A tiny fixture
 documents hand-worked accounting.
 A tests-only Python reference replays bundles against hand-calculated accounting.
-The C++ CLI supports help and version output; C++ simulation is not implemented yet.
+C++ now replays validated schedules with holdings drift, delayed execution and
+self-financing costs. Python invokes it and verifies complete output ledgers.
 
 Expansion Phases 1 and 2 are complete: discovery/screening APIs, an offline
 synthetic demonstration and a frozen 30-stock market pilot are verified. The market
@@ -97,7 +98,8 @@ the verified 2024 comparison, metric definitions and limitations. The same 30
 securities run over 252 evaluation sessions and 12 signals with no subset/cap
 search. Minimum variance had lower realized risk, lower growth and greater
 concentration than equal weighting in this biased development year. These are
-exploratory reference results; production C++ replay remains planned.
+exploratory reference results. The C++ replay implementation is now independently
+verified on offline fixtures; this change does not rerun or tune market results.
 
 ## Download market data
 
@@ -227,8 +229,27 @@ The [tiny accounting fixture](tests/fixtures/tiny_accounting/README.md) contains
 hand-calculated expected costs, holdings and trades. The independent Python
 reference replay verifies these ledgers, delayed execution, drift and
 self-financing costs. See [docs/reference-replay.md](docs/reference-replay.md)
-for the tests-only API and numerical policy. C++ simulation remains planned;
-broader development comparisons use this reference as documented above.
+for the tests-only API and numerical policy. C++ ledgers now match this independent
+reference and hand calculations; broader development comparisons above remain
+recorded Python-reference experiments.
+
+## Run an offline C++ backtest
+
+Build with the Getting started commands, then run the hand-calculated fixture:
+
+```bash
+uv run portfolio-lab replay \
+  --bundle tests/fixtures/tiny_accounting/input \
+  --engine build/portfolio_sim \
+  --output runs/cpp-tiny-accounting-v2
+```
+
+Use a new output directory. Python validates and snapshots the full bundle,
+C++ owns the numerical replay, and Python reconciles every output ledger.
+Missing/invalid inputs, timeouts, failed status and incomplete outputs fail
+without simulation fallback. See [docs/cpp-replay.md](docs/cpp-replay.md) for the
+API, contracts, test coverage and sanitizer workflow. No new market evaluation
+or holdout use is needed to test the engine.
 
 ## Development checks
 
@@ -248,14 +269,15 @@ ctest --test-dir build --output-on-failure
 | `src/portfolio_lab/data/` | Yahoo downloads, exchange calendars and snapshot preparation |
 | `src/portfolio_lab/research/` | Training-window statistics, portfolio optimization and rolling schedules |
 | `src/portfolio_lab/run_bundle.py` | Versioned run input writing, loading and validation |
-| `cpp/src/` | C++ sources; currently the CLI entry point only |
-| `cpp/include/portfolio/` | Reserved for engine headers |
-| `cpp/tests/` | Reserved for engine and accounting tests |
+| `src/portfolio_lab/replay.py` | C++ invocation, result loading and ledger reconciliation |
+| `cpp/src/` | Numerical replay library, native file adapter and CLI |
+| `cpp/include/portfolio/` | Typed replay inputs, ledgers and API |
+| `cpp/tests/` | Pure C++ accounting and validation tests |
 | `tests/unit/` | Focused Python module and CLI tests |
 | `tests/integration/` | Offline provider-to-portfolio pipeline tests |
 | `tests/reference_replay.py`, `tests/test_reference_replay.py` | Independent accounting oracle and ledger/timing checks |
 | `tests/fixtures/` | Shared synthetic accounting inputs and expected ledgers |
-| `configs/` | Reserved for demo and research configurations |
+| `configs/` | Declared experiment configurations |
 | `contracts/` | Versioned Python–C++ input file specification |
 | `notebooks/` | Reserved for exploration; reusable logic belongs in `src/` |
 | `docs/` | Available API and methodology documentation |

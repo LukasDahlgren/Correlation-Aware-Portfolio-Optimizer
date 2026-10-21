@@ -3,7 +3,7 @@
 import argparse
 from importlib.metadata import version
 
-from portfolio_lab.commands import download
+from portfolio_lab.commands import download, replay
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -24,6 +24,10 @@ def build_parser() -> argparse.ArgumentParser:
         "download", help="Snapshot Yahoo daily prices"
     )
     download.configure_parser(download_parser)
+    replay_parser = commands.add_parser(
+        "replay", help="Validate and replay a bundle in C++"
+    )
+    replay.configure_parser(replay_parser)
     return parser
 
 

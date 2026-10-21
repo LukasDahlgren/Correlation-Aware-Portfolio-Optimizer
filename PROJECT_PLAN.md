@@ -6,9 +6,51 @@ See [README.md](README.md) for a short introduction and setup instructions.
 
 Explore how stocks move together, construct diversified portfolios, and test whether their estimated risk benefits survive on later, unseen data after trading costs.
 
-**Status:** Audited training-only eligibility/ranking and frozen pilot snapshots, Nasdaq Trader current-directory discovery with verified snapshots, Yahoo Finance downloads, verified snapshot loading, daily return calculation, training-window correlation/covariance estimation, constrained minimum-variance optimization, calendar-aware rolling target schedules and version-1 input bundles are implemented. A tests-only independent Python reference replay matches hand-calculated ledgers and verifies timing/accounting invariants. Production C++ replay and reporting remain planned. The sections below describe the intended system unless explicitly marked as available.
+**Status:** Audited training-only eligibility/ranking and frozen pilot snapshots, Nasdaq Trader current-directory discovery with verified snapshots, Yahoo Finance downloads, verified snapshot loading, daily return calculation, training-window correlation/covariance estimation, constrained minimum-variance optimization, calendar-aware rolling target schedules and version-1 input bundles are implemented. A tests-only independent Python reference replay matches hand-calculated ledgers and verifies timing/accounting invariants. C++ replay and Python output reconciliation are now implemented; reusable experiment orchestration and production reporting remain planned. The sections below describe the intended system unless explicitly marked as available.
 
 ## Current progress and next task
+
+**Completed C++ replay vertical slice (2026-10-21):** the C++17 numerical library
+now applies returns to existing exposures, executes targets at the next validated
+session close, solves self-financing proportional fees, and carries holdings/cash
+continuously. It supports arbitrary asset counts, zero targets, changing sets,
+weight drift, explicit roundoff cash, entry costs and no terminal liquidation.
+Typed inputs/state and accounting are separate from the CLI/file adapter.
+
+`portfolio-lab replay --bundle ... --engine ... --output NEW_DIRECTORY` validates
+the complete research bundle, snapshots it, invokes C++, then checks status,
+checksums, complete dates/assets/trades and every cash/fee/exposure transition.
+No Python replay fallback occurs on failure. Native errors identify their stage
+and accounting session; successful status is written only after full ledgers.
+Existing destinations are refused. Exact executable and build/compiler/source
+identities, inputs, invocation and logs are retained together.
+
+**Explicit interface refinement:** research bundle v1 remains unchanged. Python
+owns full exchange-calendar, signal/holdout and estimator validation; it derives
+a smaller native request with validated sessions and original CSV bytes. C++
+independently checks request schema, hashes, dates, dimensions and numeric rules,
+then derives execution as the next supplied session. It does not independently
+reconstruct market holidays or estimator diagnostics. The normative request and
+result/status contract is [contracts/replay-v1.md](contracts/replay-v1.md).
+
+The fee solver uses normalized bisection (1e-14 interval tolerance, at most 100
+iterations), independently of the reference's Brent solver. Nonoverlapping
+partial sums preserve cash cancellation residuals. Internal money/weight/state
+tolerances match the reference; cross-engine cash-only comparison additionally
+allows the two roots' currency effect, 2e-14 times maximum pretrade equity, while
+internal cash reconciliation remains strict. No ledger values are repaired.
+
+Verification: 552 Python tests pass, including 41 native integration cases;
+Release and Address/UndefinedBehaviorSanitizer builds pass CTest and native Python
+integration checks; Ruff lint/format and diff checks pass. Tests compare every
+ledger with the hand fixture and independent oracle, including 1/5/20 assets,
+all three scheduled strategies over 30 assets/four signals at zero/10 bps,
+currency scales/high costs, residual weights/cash, future mutation, changing
+holdings, CSV/Unicode, invalid input/output and process failures. The verified
+local CLI fixture is `runs/cpp-tiny-accounting-v2/`. No market results or reserved
+holdout were rerun. Vendored MIT-licensed JSON/SHA headers are pinned with
+checksums/licenses for offline builds; numerical replay has no third-party code.
+See [docs/cpp-replay.md](docs/cpp-replay.md).
 
 **Completed Phase 3 fixed-universe baselines (2026-10-21):**
 `examples/run_pilot_baselines.py` declares, acquires, runs and verifies a matched
@@ -147,6 +189,7 @@ historical evidence, not a guarantee about later changes.
 | Explicit common-stock classification, training-window price/activity checks, deterministic pilot ranking and complete cached audits | `src/portfolio_lab/data/screening.py`, `src/portfolio_lab/research/pilot.py` |
 | Public-source acquisition, source replay and offline 30-stock pilot demonstration and frozen-membership evaluation validation | `src/portfolio_lab/data/market_pilot.py`, `examples/prepare_market_pilot.py`, `examples/prepare_pilot_demo.py`, `tests/unit/test_market_pilot.py` |
 | Exploratory fixed-pilot six-run baseline comparison and descriptive metrics | `examples/run_pilot_baselines.py`, `src/portfolio_lab/research/comparison.py`, `configs/pilot-baselines-2024.json` |
+| Native replay, versioned status/ledgers, Python invocation and accounting reconciliation | `cpp/src/replay.cpp`, `cpp/src/replay_io.cpp`, `src/portfolio_lab/replay.py`, `tests/integration/test_cpp_replay.py` |
 | Current Nasdaq/other-exchange directory discovery, deterministic raw/normalized snapshots and independent hash/reparse validation | `src/portfolio_lab/data/discovery.py`, `tests/unit/test_discovery.py` |
 | Yahoo daily downloads, calendar/currency validation and snapshots with provenance/checksums | `src/portfolio_lab/data/yahoo.py` |
 | Shared exchange-session ranges for downloads and preparation | `src/portfolio_lab/data/calendar.py` |
@@ -162,7 +205,7 @@ historical evidence, not a guarantee about later changes.
 | Offline scheduling tests for exact windows, exchange timing, common universe/cap, validation failures and future-data mutation isolation | `tests/unit/test_walk_forward.py` |
 | Offline bundle round trips for all three scheduled strategies, invalid contracts and hand-worked ledger reconciliation | `tests/unit/test_run_bundle.py` |
 
-Usage is documented in [README.md](README.md), [docs/pilot-selection.md](docs/pilot-selection.md), [docs/market-discovery.md](docs/market-discovery.md), [docs/market-data.md](docs/market-data.md), [docs/statistics.md](docs/statistics.md), [docs/optimization.md](docs/optimization.md), [docs/walk-forward.md](docs/walk-forward.md), [docs/run-bundles.md](docs/run-bundles.md) and [docs/reference-replay.md](docs/reference-replay.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
+Usage is documented in [README.md](README.md), [docs/pilot-selection.md](docs/pilot-selection.md), [docs/market-discovery.md](docs/market-discovery.md), [docs/market-data.md](docs/market-data.md), [docs/statistics.md](docs/statistics.md), [docs/optimization.md](docs/optimization.md), [docs/walk-forward.md](docs/walk-forward.md), [docs/run-bundles.md](docs/run-bundles.md), [docs/reference-replay.md](docs/reference-replay.md) and [docs/cpp-replay.md](docs/cpp-replay.md). The `prepare` and `report` CLI commands do not exist yet. The Python `replay` CLI validates research bundles and invokes the implemented C++ request CLI.
 
 **Completed statistics task:** `estimate_statistics(training_returns)` uses only the supplied chronological return window. Sample covariance uses N−1; Ledoit–Wolf uses scikit-learn's centered N-denominator empirical covariance, with common scaling before shrinkage and restoration to daily units to keep fourth moments representable. `validate_covariance` checks labelled matrices and returns the 2-norm condition number. Symmetry errors and negative eigenvalues are tolerated only up to `1e-10 * max(diagonal variance)`; no matrix repair is performed. Singular sample covariance is accepted as a diagnostic, with infinite or very large finite condition numbers. Tests cover known Pearson/sample results, independently hand-calculated partial shrinkage, preparation integration, return-scale invariance, singular inputs and distinct validation failures.
 
@@ -193,42 +236,27 @@ See `docs/reference-replay.md` for the API, numerical limitations and evidence.
 [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md) defines the staged work.
 Phases 1–3 are complete: directory discovery, a frozen real 30-security pilot,
 and matched broader development baselines are verified above. The existing
-Python reference supports exploratory runs; C++ remains the production replay
-goal. Historical eligibility and subset selection remain planned.
+Python reference supports exploratory runs; C++ replay is now implemented and verified on offline fixtures. Historical eligibility and subset selection remain planned.
 
-**Next concrete task: Phase 4 historical-universe requirements and source feasibility.**
-Specify the evidence needed for as-of membership, identity/symbol changes,
-listings, suspensions, exits and delisting/terminal returns, then assess available
-sources and usage rights. Do not turn missing observations into zero returns,
-substitute surviving names, or claim that current-directory screening eliminates
-survivorship bias. Implement historical eligibility only when those inputs can
-be supported. Keep the current 30-security baseline, existing AAPL/MSFT artifacts
-and reserved 2025 holdout unchanged. C++ ledger parity remains a separately
-reviewable engineering task; cap and subset tuning remain deferred.
+**Implementation priority (user clarification, 2026-10-21):** build the reusable
+backtesting/testing foundation before performance tuning. Keep the frozen 30
+securities, existing AAPL/MSFT artifacts and reserved 2025 holdout unchanged.
 
-**Deferred engineering task: first C++ replay vertical slice with ledger parity.**
+**Next concrete task: reusable offline experiment orchestration through C++.**
+Compose existing schedule/bundle APIs with the new native replay boundary for
+matched strategy/cost configurations. Save configuration/run inventories,
+validated results and descriptive summaries, and exercise the entire path on
+synthetic fixtures. Keep the historical Phase 3 reference experiment immutable;
+production orchestration must use validated C++ outputs and keep the independent
+Python replay in tests. Do not add stock selection, tune caps or inspect holdout
+performance in this implementation task.
 
-1. Add typed inputs/state and a numerical replay engine independent of CLI/file
-   parsing. Preserve the section 7 event order, arbitrary asset counts, zero
-   targets, changing membership, drift, initial cash and self-financing costs.
-2. Add version-1 bundle parsing/validation and a manifest CLI, with explicitly
-   pinned parsing/test dependencies only when needed. Preserve supported-schema,
-   calendar, asset order, digest and numerical validation contracts.
-3. Implement versioned result/status writing and Python invocation/validation
-   sufficient for an offline end-to-end slice. Finalize the provisional output
-   contract explicitly; do not overwrite completed outputs or report partial
-   results as success.
-4. Compare every equity, holdings, trade, fee and cash field with both the tiny
-   hand-calculated fixture and this independent reference on deterministic and
-   seeded multiasset cases. Include failures, future-return isolation and state
-   continuity; run appropriate Python, CMake/CTest and sanitizer checks.
-
-**C++ task completion criteria:** Python can invoke C++ on an offline bundle
-and validate complete successful outputs; all ledger fields agree with the
-reference and hand calculations within the declared tolerance; accounting,
-timing and invalid-input tests pass. Update usage docs and this checkpoint.
-Keep reporting, strategy ranking, cap tuning, subset selection and final-holdout
-performance outside that implementation.
+**Separate research gate: Phase 4 historical-source feasibility.**
+As-of membership, permanent identities/symbol changes, listings/suspensions,
+exits and delisting/terminal-return treatment remain required before historical
+eligibility claims. Do not substitute survivors, fabricate returns or claim that
+current-directory screening removes bias. This source decision need not block
+offline engine/orchestration groundwork.
 
 **Research direction clarification (2026-10-21):** the user wants to supply many
 candidate stocks and investigate sets of stocks to combine, then optimize the
@@ -257,10 +285,11 @@ historical universe rules and subset procedures remain to be specified; do not f
 verified, and the Phase 3 broader baseline comparison is complete. Historical
 source evidence is the next gate for retrospective eligibility. Current directory data cannot support historical
 membership or delisting claims; broader data usage rights need separate review.
-There is no known blocker for the deferred C++ slice.
+There is no known blocker for the offline orchestration groundwork.
 The reference's continuous accounting and future-return isolation are verified
-on synthetic inputs; production C++ accounting, output parsing/status, plotting,
-reporting and new production CLI commands remain unimplemented. The low-level
+on synthetic inputs; native accounting, output parsing/status and the replay CLI
+are now implemented. Reusable orchestration, plotting and production reporting
+remain planned. The low-level
 statistics and optimizer APIs remain caller-controlled; the scheduler enforces
 252-return windows and calendar completeness. Section 5 defines the methods, and
 section 12 lists broader test requirements. No broadly validated investment
@@ -367,7 +396,7 @@ ctest --test-dir build --output-on-failure
 
 `uv sync` creates the local `.venv` and installs NumPy, pandas, SciPy, scikit-learn, matplotlib, yfinance, and exchange-calendars, plus pytest and Ruff for development. `uv.lock` records the resolved versions; commit it when updating dependencies. To add a dependency, use `uv add PACKAGE` (or `uv add --dev PACKAGE` for development tools).
 
-The Python package lives in `src/portfolio_lab/`, and the C++ executable starts in `cpp/src/main.cpp`. The Python CLI supports `download`, help and version output; preparation, statistics, optimization and scheduling APIs are used directly from Python. The C++ CLI supports help and version output only. C++ parsing and test libraries will be added when the engine needs them. Keep local market data in `data/` and generated run bundles in `runs/`; both are ignored by Git, along with environments, builds, and credentials. Offline test fixtures belong in `tests/fixtures/` so they can be committed.
+The Python package lives in `src/portfolio_lab/`, and the C++ executable starts in `cpp/src/main.cpp`. The Python CLI supports `download`, `replay`, help and version output; preparation, statistics, optimization and scheduling APIs are used directly from Python. The C++ CLI supports help/version and versioned native replay requests. Its numerical library, separate file adapter and offline tests are implemented; pinned vendored parser/hash headers support offline builds. Keep local market data in `data/` and generated run bundles in `runs/`; both are ignored by Git, along with environments, builds, and credentials. Offline test fixtures belong in `tests/fixtures/` so they can be committed.
 
 ## 1. Project idea
 
@@ -567,7 +596,9 @@ runs/<run_id>/
   report/                # Written by Python after reconciliation
 ```
 
-The input portion is implemented in Python. `results/` and `report/` remain planned.
+The input portion is implemented in Python. Native requests and results are
+implemented in a new replay workspace; reusable reporting remains planned.
+See [contracts/replay-v1.md](contracts/replay-v1.md) for its exact layout.
 The normative [version-1 contract](contracts/run-bundle-v1.md) defines every
 required manifest, CSV and diagnostic field and its validation. The complete
 [tiny fixture manifest](tests/fixtures/tiny_accounting/input/manifest.json) is an
@@ -577,7 +608,7 @@ The manifest records valuation/inclusive evaluation boundaries, ordered assets,
 calendar/currency, capital, one-session execution lag, per-side costs, zero cash
 return, cap, strategy/training/signal rules, file paths and hashes. Source snapshot
 identity/metadata, configuration hash, software revision/source/lockfile hashes
-and universe/holdout policy are required. Compiler/build details belong to future
+and universe/holdout policy are required. Compiler/build details are recorded in native
 engine results. Relative paths resolve against the manifest directory, not the
 caller's working directory. The writer validates before writing, refuses existing
 paths and writes the manifest last; incomplete runs cannot be loaded.
@@ -603,7 +634,11 @@ The engine derives execution dates using the ordered validated session calendar,
 
 Use an explicit CSV dialect: header required, comma delimiter, decimal point, no thousands separators, ISO `YYYY-MM-DD` dates, and standard CSV quoting. Use locale-independent parsing and round-trip double serialization, such as 17 significant digits. Asset IDs must be unique and match the manifest's column order exactly.
 
-### Output contract (planned)
+### Output contract (implemented native replay v1)
+
+The normative [native replay contract](contracts/replay-v1.md) refines these
+fields and the Python/calendar/C++ boundary. Python emits a validated request;
+native code does not consume an unvalidated research manifest directly.
 
 | File | Required fields |
 |---|---|
@@ -661,7 +696,7 @@ The proportional cost combines an assumed fee/slippage allowance. It does not mo
 
 ### Separate estimation from evaluation
 
-Use chronological data only. Do not shuffle observations or apply random train/test splits. [TimeSeriesSplit](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html) documents the future-to-past leakage problem and provides ordered splits. The project's calendar-aware signal/execution scheduler is available through [docs/walk-forward.md](docs/walk-forward.md); continuous holdings replay is available as a tests-only Python reference, while production C++ replay remains planned.
+Use chronological data only. Do not shuffle observations or apply random train/test splits. [TimeSeriesSplit](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html) documents the future-to-past leakage problem and provides ordered splits. The project's calendar-aware signal/execution scheduler is available through [docs/walk-forward.md](docs/walk-forward.md); continuous holdings replay is available in C++ with Python input/output validation, while the independent Python reference remains tests-only.
 
 1. **Define the universe and protocol.** Record the calendar, return convention, training window, cap, rebalancing rule, cost cases, baselines, and primary evaluation measure before the final evaluation.
 2. **Reserve the final holdout by date.** A practical starting plan is at least five years of data with the final 12 months reserved, provided sufficient training history remains. Choose explicit boundaries once, before inspecting holdout results.
@@ -736,7 +771,7 @@ Primary evaluation: final-holdout annualized volatility relative to the monthly 
 ## 10. Repository structure
 
 The current layout is below. Folders marked reserved contain guidance README
-files; production replay/reporting modules and configurations remain planned.
+files; native replay is implemented, while reusable orchestration/reporting remain planned.
 
 ```text
 corr-aware-portfolio-optimizer/
@@ -747,15 +782,17 @@ corr-aware-portfolio-optimizer/
 ├── uv.lock
 ├── CMakeLists.txt
 ├── .gitignore
-├── configs/                   # Reserved: demo and research configurations
+├── configs/                   # Declared baseline experiment configuration
 ├── contracts/                 # Version-1 manifest/CSV/diagnostic specification
 ├── src/portfolio_lab/
 │   ├── __init__.py
 │   ├── cli.py
 │   ├── run_bundle.py          # Versioned input writing/loading and validation
+│   ├── replay.py              # Native invocation and result reconciliation
 │   ├── commands/
 │   │   ├── __init__.py
-│   │   └── download.py
+│   │   ├── download.py
+│   │   └── replay.py
 │   ├── data/
 │   │   ├── __init__.py
 │   │   ├── calendar.py
@@ -770,10 +807,13 @@ corr-aware-portfolio-optimizer/
 │       ├── walk_forward.py
 │       └── pilot.py           # Eligibility, ranking, snapshots and evaluation audit
 ├── cpp/
-│   ├── include/portfolio/     # Reserved: engine types and interfaces
+│   ├── include/portfolio/     # Typed replay inputs, ledgers and file adapter
 │   ├── src/
-│   │   └── main.cpp
-│   └── tests/                 # Reserved: engine/accounting tests
+│   │   ├── main.cpp
+│   │   ├── replay.cpp
+│   │   └── replay_io.cpp
+│   ├── third_party/           # Pinned JSON/SHA headers and licenses
+│   └── tests/                 # Pure numerical accounting/validation tests
 ├── tests/
 │   ├── __init__.py
 │   ├── reference_replay.py    # Independent tests-only accounting oracle
@@ -793,7 +833,8 @@ corr-aware-portfolio-optimizer/
     ├── optimization.md
     ├── walk-forward.md
     ├── run-bundles.md
-    └── reference-replay.md
+    ├── reference-replay.md
+    └── cpp-replay.md
 ```
 
 Git does not retain the ignored `data/` and `runs/` directories; create them locally
