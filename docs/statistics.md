@@ -1,12 +1,12 @@
 # Training-window statistics
 
-`portfolio_lab.statistics.estimate_statistics(training_returns)` is a Python API.
+`portfolio_lab.research.statistics.estimate_statistics(training_returns)` is a Python API.
 It consumes the daily decimal return table produced by `calculate_returns`,
 restricted by the caller to the chronological training window. No additional CLI
 command is available.
 
 ```python
-from portfolio_lab.statistics import estimate_statistics, validate_covariance
+from portfolio_lab.research.statistics import estimate_statistics, validate_covariance
 
 # `returns` is the calendar-validated table from preparation. Select only dates
 # observed by this signal close; the future scheduler must enforce 252 rows.
@@ -84,7 +84,7 @@ nonpositive variances, and numerical overflow in estimation fail explicitly.
 
 ## Verification
 
-`tests/test_statistics.py` uses offline examples with hand-calculated Pearson
+`tests/unit/test_statistics.py` uses offline examples with hand-calculated Pearson
 correlation, N−1 sample covariance, and partial Ledoit–Wolf shrinkage, plus
 prepared-price integration, singular matrices, scale-aware tolerance checks,
 return-scale invariance and distinct invalid-input cases. These checks validate

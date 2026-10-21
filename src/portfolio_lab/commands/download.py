@@ -4,7 +4,7 @@ import argparse
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from portfolio_lab.data import download_yahoo_snapshot
+from portfolio_lab.data.yahoo import download_yahoo_snapshot
 
 
 def configure_parser(parser: argparse.ArgumentParser) -> None:

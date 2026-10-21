@@ -1,6 +1,6 @@
 # Minimum-variance optimization
 
-`portfolio_lab.optimization.minimum_variance(covariance, *, max_weight=1.0)`
+`portfolio_lab.research.optimization.minimum_variance(covariance, *, max_weight=1.0)`
 solves the fully invested long-only problem:
 
 ```text
@@ -16,7 +16,7 @@ It does not read files, choose dates, annualize covariance or create a schedule.
 
 ```python
 import pandas as pd
-from portfolio_lab.optimization import minimum_variance
+from portfolio_lab.research.optimization import minimum_variance
 
 covariance = pd.DataFrame(
     [[0.0001, 0.0], [0.0, 0.0004]],
@@ -89,7 +89,7 @@ must attach signal dates and input hashes and stop the run on failure.
 
 ## Verification and limits
 
-`tests/test_optimization.py` checks inverse-variance and correlated two-asset
+`tests/unit/test_optimization.py` checks inverse-variance and correlated two-asset
 analytic optima, symmetric equal-risk inputs, active upper/zero bounds, multiple
 active caps, exact cap feasibility and one-asset input. It also checks singular
 flat/zero-risk objectives, gradients against finite differences, both statistics

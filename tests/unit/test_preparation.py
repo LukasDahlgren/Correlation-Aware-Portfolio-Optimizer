@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from portfolio_lab.preparation import calculate_returns, load_yahoo_snapshot
+from portfolio_lab.data.preparation import calculate_returns, load_yahoo_snapshot
 
 
 @pytest.fixture

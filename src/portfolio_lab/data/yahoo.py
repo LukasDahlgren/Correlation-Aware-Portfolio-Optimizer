@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
-from portfolio_lab.calendar import trading_sessions
+from portfolio_lab.data.calendar import trading_sessions
 
 
 def _adjusted_close(

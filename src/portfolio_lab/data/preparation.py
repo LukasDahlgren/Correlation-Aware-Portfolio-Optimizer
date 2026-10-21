@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from portfolio_lab.calendar import trading_sessions
+from portfolio_lab.data.calendar import trading_sessions
 
 
 @dataclass(frozen=True)

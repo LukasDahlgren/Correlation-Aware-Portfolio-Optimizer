@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from portfolio_lab.preparation import calculate_returns
-from portfolio_lab.statistics import estimate_statistics, validate_covariance
+from portfolio_lab.data.preparation import calculate_returns
+from portfolio_lab.research.statistics import estimate_statistics, validate_covariance
 
 
 @pytest.fixture

@@ -10,18 +10,33 @@ Explore how stocks move together, construct diversified portfolios, and test whe
 
 ## Current progress and next task
 
+**Structure update (2026-10-21):** created the reserved `configs/`, `contracts/`,
+`cpp/include/portfolio/`, `cpp/tests/`, `tests/fixtures/` and `notebooks/` folders
+with purpose/status guidance. Moved focused Python tests to `tests/unit/` and the
+pipeline test to `tests/integration/`; updated documentation paths and the layout
+in section 10. Grouped Python data modules under `portfolio_lab.data` (with the
+provider adapter in `data.yahoo`) and statistics/optimization under
+`portfolio_lab.research`. Updated source imports, test patches and API examples;
+old flat module import paths are no longer supported. Calculations, CLI entry
+points and CMake targets are unchanged.
+Scoped the data/run ignore rules to the repository root so the new Python
+`data/` package is tracked while local snapshots and generated runs stay ignored.
+Verification: all 181 Python tests, Ruff lint/format checks and diff whitespace
+checks pass. C++ checks were not rerun because its sources and build configuration
+did not change. No new blockers; the scheduling task below remains next.
+
 Last verified implementation: 2026-10-21, technical inspection changes based on `73c78b1`, with 181 Python tests passing (54 optimizer tests), Ruff lint/format checks passing, and the Release C++ build and CTest passing. The locked environment was checked with `uv sync --locked`; no dependencies changed. Inspection consolidated calendar-session generation, aligned downloader real-price validation with preparation, protected Ledoit–Wolf fourth moments against scale underflow/overflow, and added provider-to-optimizer integration checks. A slicing-only isolation test was removed; future-data mutation coverage belongs to the upcoming scheduler. Recheck the current code and rerun checks when continuing; this checkpoint is historical evidence, not a guarantee about later changes.
 
 | Implemented | Owning code |
 |---|---|
 | CLI parser construction and command-handler dispatch | `src/portfolio_lab/cli.py`, `src/portfolio_lab/commands/` |
-| Yahoo daily downloads, calendar/currency validation and snapshots with provenance/checksums | `src/portfolio_lab/data.py` |
-| Shared exchange-session ranges for downloads and preparation | `src/portfolio_lab/calendar.py` |
-| Verified snapshot loading and decimal daily returns, without filling gaps or reapplying dividends | `src/portfolio_lab/preparation.py` |
-| Training-window Pearson correlation, N−1 sample covariance, Ledoit–Wolf covariance and shrinkage coefficient, with preserved asset order and daily units | `src/portfolio_lab/statistics.py` |
-| Complete-input and labelled-matrix validation, scale-aware symmetry/eigenvalue checks, zero-variance rejection and covariance condition numbers | `src/portfolio_lab/statistics.py` |
-| SLSQP minimum variance with scaled objective, explicit gradient, long-only budget/cap constraints, independent output checks and solver/constraint diagnostics | `src/portfolio_lab/optimization.py` |
-| Offline tests for the CLI, downloads, preparation, hand-calculated statistics and analytic optimizer solutions/failures | `tests/test_cli.py`, `tests/test_data.py`, `tests/test_preparation.py`, `tests/test_statistics.py`, `tests/test_optimization.py`, `tests/test_pipeline.py` |
+| Yahoo daily downloads, calendar/currency validation and snapshots with provenance/checksums | `src/portfolio_lab/data/yahoo.py` |
+| Shared exchange-session ranges for downloads and preparation | `src/portfolio_lab/data/calendar.py` |
+| Verified snapshot loading and decimal daily returns, without filling gaps or reapplying dividends | `src/portfolio_lab/data/preparation.py` |
+| Training-window Pearson correlation, N−1 sample covariance, Ledoit–Wolf covariance and shrinkage coefficient, with preserved asset order and daily units | `src/portfolio_lab/research/statistics.py` |
+| Complete-input and labelled-matrix validation, scale-aware symmetry/eigenvalue checks, zero-variance rejection and covariance condition numbers | `src/portfolio_lab/research/statistics.py` |
+| SLSQP minimum variance with scaled objective, explicit gradient, long-only budget/cap constraints, independent output checks and solver/constraint diagnostics | `src/portfolio_lab/research/optimization.py` |
+| Offline tests for the CLI, downloads, preparation, hand-calculated statistics and analytic optimizer solutions/failures | `tests/unit/test_cli.py`, `tests/unit/test_data.py`, `tests/unit/test_preparation.py`, `tests/unit/test_statistics.py`, `tests/unit/test_optimization.py`, `tests/integration/test_pipeline.py` |
 
 Usage is documented in [README.md](README.md), [docs/market-data.md](docs/market-data.md), [docs/statistics.md](docs/statistics.md) and [docs/optimization.md](docs/optimization.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
 
@@ -29,7 +44,7 @@ Usage is documented in [README.md](README.md), [docs/market-data.md](docs/market
 
 **Completed optimization task:** `minimum_variance(covariance, max_weight=1.0)` accepts either daily covariance estimator, preserves labels and solves the fully invested long-only problem. The real finite cap must be in `(0, 1]`; `asset_count * max_weight < 1` fails before solving. SLSQP starts from equal weights with an objective scaled by the largest variance, an explicit gradient, `ftol=1e-12` and a 1000-iteration limit. Independent output checks enforce dimensions, real finite weights and budget/bound residuals within `1e-8`. Results include recomputed daily variance, solver diagnostics, iteration count, condition number and residuals. Singular PSD inputs are accepted without jitter or a uniqueness guarantee. Accepted roundoff, including tiny near-zero negative quadratic values within the covariance tolerance, is reported without repair. Failed solves and invalid outputs raise `OptimizationError`; no fallback is substituted. Tests cover analytic optima, active bounds, infeasibility, false-success invalid output, both estimators, label order, gradients and common positive scale invariance. See the API documentation for numerical limitations.
 
-**Next task: calendar-aware rolling target schedules.** Add a focused Python scheduling API (proposed: `src/portfolio_lab/walk_forward.py`) that composes the available preparation, statistics and optimization APIs:
+**Next task: calendar-aware rolling target schedules.** Add a focused Python scheduling API (proposed: `src/portfolio_lab/research/walk_forward.py`) that composes the available preparation, statistics and optimization APIs:
 
 1. Accept a complete calendar-validated return panel and explicit valuation/evaluation boundaries. Generate the initial valuation-close signal and subsequent exchange month-end signals, deduplicating overlaps. Use the actual exchange calendar so a truncated month is not mistaken for month end. Require 252 observed training returns ending at each signal, with no future rows or silent shortening.
 2. Produce labelled target weights and per-signal estimates/solver diagnostics for Ledoit–Wolf minimum variance, sample minimum variance and equal-weight rebalancing. Validate the common cap and preserve the declared universe. Keep this API independent of file I/O and replay.
@@ -439,55 +454,65 @@ Undefined ratios, insufficient observations, or zero denominators produce `N/A` 
 
 Primary evaluation: final-holdout annualized volatility relative to the monthly equal-weight baseline. Always interpret that alongside net growth, drawdown, and concentration so a quieter but economically poor portfolio is visible. Avoid declaring success from one ratio or one short period.
 
-## 10. Proposed repository structure
+## 10. Repository structure
+
+The current layout is below. Reserved folders contain guidance README files;
+future modules, configurations, contracts and fixtures have not been created.
 
 ```text
-correlation-portfolio/
+corr-aware-portfolio-optimizer/
+├── AGENTS.md
 ├── README.md
 ├── PROJECT_PLAN.md
 ├── pyproject.toml
 ├── uv.lock
 ├── CMakeLists.txt
 ├── .gitignore
-├── configs/
-│   ├── demo.json
-│   └── research.json
-├── contracts/
-│   ├── manifest.schema.json
-│   └── csv-format.md
+├── configs/                   # Reserved: demo and research configurations
+├── contracts/                 # Reserved: manifest schema and CSV specification
 ├── src/portfolio_lab/
+│   ├── __init__.py
 │   ├── cli.py
-│   ├── data.py
-│   ├── validation.py
-│   ├── statistics.py
-│   ├── optimization.py
-│   ├── walk_forward.py
-│   ├── engine_client.py
-│   ├── metrics.py
-│   └── reporting.py
+│   ├── commands/
+│   │   ├── __init__.py
+│   │   └── download.py
+│   ├── data/
+│   │   ├── __init__.py
+│   │   ├── calendar.py
+│   │   ├── preparation.py
+│   │   └── yahoo.py
+│   └── research/
+│       ├── __init__.py
+│       ├── statistics.py
+│       └── optimization.py
 ├── cpp/
-│   ├── include/portfolio/
-│   │   ├── types.hpp
-│   │   ├── engine.hpp
-│   │   └── costs.hpp
+│   ├── include/portfolio/     # Reserved: engine types and interfaces
 │   ├── src/
-│   │   ├── engine.cpp
-│   │   ├── costs.cpp
-│   │   ├── io.cpp
 │   │   └── main.cpp
-│   └── tests/
+│   └── tests/                 # Reserved: engine/accounting tests
 ├── tests/
-│   ├── unit/
-│   ├── integration/
-│   ├── reference_simulator.py
-│   └── fixtures/
-├── notebooks/                 # Exploration; production logic stays in src/
-├── data/                      # Local immutable snapshots; ignored unless redistributable
-├── runs/                      # Generated run bundles; generally ignored
+│   ├── unit/                  # Focused module and CLI tests
+│   ├── integration/           # Provider-to-portfolio pipeline tests
+│   └── fixtures/              # Reserved: shared offline test inputs
+├── notebooks/                 # Reserved: exploration, not production logic
+├── data/                      # Local snapshots; ignored by Git
+├── runs/                      # Generated run bundles; ignored by Git
 └── docs/
-    ├── methodology.md
-    └── experiment-log.md
+    ├── market-data.md
+    ├── statistics.md
+    └── optimization.md
 ```
+
+Git does not retain the ignored `data/` and `runs/` directories; create them locally
+when needed. Import Python APIs from their owning `data` or `research` module;
+CLI entry points are unchanged. Pytest discovers both test groups under `tests/`
+without additional configuration.
+
+Planned additions include `research/walk_forward.py`, `engine_client.py`, `metrics.py`,
+`reporting.py`, a Python reference simulator, engine/cost headers and sources,
+manifest and CSV contracts, demo/research configurations, and methodology and
+experiment-log documents. Add these with their implementing task rather than
+creating empty source files now.
 
 Keep dependencies small: Python with NumPy, pandas, SciPy, scikit-learn, matplotlib, and pytest; C++17 with CMake, a maintained JSON parser, a small CSV reader, and Catch2 or another single test framework. Pin resolved versions when implementing. Keep the numerical engine independent of file parsing and visualization.
 

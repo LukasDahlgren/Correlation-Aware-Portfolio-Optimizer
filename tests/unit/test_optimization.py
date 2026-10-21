@@ -5,9 +5,9 @@ import pandas as pd
 import pytest
 from scipy.optimize import OptimizeResult
 
-from portfolio_lab import optimization
-from portfolio_lab.optimization import OptimizationError, minimum_variance
-from portfolio_lab.statistics import estimate_statistics
+from portfolio_lab.research import optimization
+from portfolio_lab.research.optimization import OptimizationError, minimum_variance
+from portfolio_lab.research.statistics import estimate_statistics
 
 
 @pytest.fixture

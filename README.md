@@ -49,7 +49,7 @@ In Python (`uv run python`), load a completed snapshot and calculate returns:
 
 ```python
 from pathlib import Path
-from portfolio_lab.preparation import calculate_returns, load_yahoo_snapshot
+from portfolio_lab.data.preparation import calculate_returns, load_yahoo_snapshot
 
 snapshot = load_yahoo_snapshot(Path("data/yahoo/my-snapshot"))
 returns = calculate_returns(snapshot.prices, calendar=snapshot.metadata["calendar"])
@@ -67,7 +67,7 @@ Using the prepared `returns` table above, explicitly select observations availab
 at a signal close:
 
 ```python
-from portfolio_lab.statistics import estimate_statistics
+from portfolio_lab.research.statistics import estimate_statistics
 
 training_returns = returns.loc[:"2024-01-31"]
 statistics = estimate_statistics(training_returns)
@@ -90,7 +90,7 @@ implemented yet.
 Pass either daily covariance estimate to the pure Python optimizer:
 
 ```python
-from portfolio_lab.optimization import minimum_variance
+from portfolio_lab.research.optimization import minimum_variance
 
 result = minimum_variance(statistics.ledoit_wolf_covariance, max_weight=0.6)
 print(result.weights)
@@ -118,9 +118,31 @@ uv run ruff format --check .
 ctest --test-dir build --output-on-failure
 ```
 
-Python code is in `src/portfolio_lab/`, C++ code in `cpp/`, and Python tests in
-`tests/`. Keep local data in `data/` and generated runs in `runs/`; both are
-ignored by Git.
+## Repository layout
+
+| Folder | Purpose |
+|---|---|
+| `src/portfolio_lab/` | Python package and CLI entry point |
+| `src/portfolio_lab/commands/` | Python CLI command handlers |
+| `src/portfolio_lab/data/` | Yahoo downloads, exchange calendars and snapshot preparation |
+| `src/portfolio_lab/research/` | Training-window statistics and portfolio optimization |
+| `cpp/src/` | C++ sources; currently the CLI entry point only |
+| `cpp/include/portfolio/` | Reserved for engine headers |
+| `cpp/tests/` | Reserved for engine and accounting tests |
+| `tests/unit/` | Focused Python module and CLI tests |
+| `tests/integration/` | Offline provider-to-portfolio pipeline tests |
+| `tests/fixtures/` | Reserved for shared synthetic or redistributable fixtures |
+| `configs/` | Reserved for demo and research configurations |
+| `contracts/` | Reserved for versioned Python–C++ file specifications |
+| `notebooks/` | Reserved for exploration; reusable logic belongs in `src/` |
+| `docs/` | Available API and methodology documentation |
+| `data/` | Local market-data snapshots; ignored by Git |
+| `runs/` | Generated run bundles and research outputs; ignored by Git |
+
+Reserved folders contain guidance only, not implemented features. Git does not
+retain empty directories, so create `data/` and `runs/` locally when needed.
+`uv run pytest` discovers both Python test folders; run either folder explicitly
+to check just that group.
 
 See [PROJECT_PLAN.md](PROJECT_PLAN.md) for the methodology, data and accounting
 contracts, and implementation milestones.

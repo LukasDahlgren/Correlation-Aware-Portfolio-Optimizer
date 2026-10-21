@@ -8,10 +8,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from portfolio_lab.data import download_yahoo_snapshot
-from portfolio_lab.optimization import minimum_variance
-from portfolio_lab.preparation import calculate_returns, load_yahoo_snapshot
-from portfolio_lab.statistics import estimate_statistics
+from portfolio_lab.data.preparation import calculate_returns, load_yahoo_snapshot
+from portfolio_lab.data.yahoo import download_yahoo_snapshot
+from portfolio_lab.research.optimization import minimum_variance
+from portfolio_lab.research.statistics import estimate_statistics
 
 
 @pytest.mark.parametrize("estimator", ["sample_covariance", "ledoit_wolf_covariance"])
@@ -35,7 +35,7 @@ def test_downloaded_snapshot_produces_known_portfolio(tmp_path, monkeypatch, est
             history=Mock(return_value=history),
             get_history_metadata=Mock(return_value={"currency": "USD"}),
         )
-    monkeypatch.setattr("portfolio_lab.data.yf.Ticker", tickers.__getitem__)
+    monkeypatch.setattr("portfolio_lab.data.yahoo.yf.Ticker", tickers.__getitem__)
 
     directory = download_yahoo_snapshot(
         ["B", "A"],

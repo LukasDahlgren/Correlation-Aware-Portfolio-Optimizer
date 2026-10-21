@@ -7,7 +7,10 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-from portfolio_lab.statistics import MATRIX_RELATIVE_TOLERANCE, validate_covariance
+from portfolio_lab.research.statistics import (
+    MATRIX_RELATIVE_TOLERANCE,
+    validate_covariance,
+)
 
 WEIGHT_TOLERANCE = 1e-8
 SOLVER_FTOL = 1e-12

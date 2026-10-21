@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from portfolio_lab.data import download_yahoo_snapshot
+from portfolio_lab.data.yahoo import download_yahoo_snapshot
 
 
 @pytest.fixture
@@ -32,7 +32,7 @@ def yahoo(monkeypatch):
         ),
     )
     factory = Mock(return_value=ticker)
-    monkeypatch.setattr("portfolio_lab.data.yf.Ticker", factory)
+    monkeypatch.setattr("portfolio_lab.data.yahoo.yf.Ticker", factory)
     return SimpleNamespace(history=history, ticker=ticker, factory=factory)
 
 

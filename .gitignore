@@ -17,8 +17,8 @@ build-*/
 cmake-build-*/
 
 # Local research data, generated runs, and notebook state
-data/
-runs/
+/data/
+/runs/
 .ipynb_checkpoints/
 
 # Credentials and local machine/editor settings

@@ -51,7 +51,7 @@ requests. In Python (`uv run python`):
 
 ```python
 from pathlib import Path
-from portfolio_lab.preparation import calculate_returns, load_yahoo_snapshot
+from portfolio_lab.data.preparation import calculate_returns, load_yahoo_snapshot
 
 snapshot = load_yahoo_snapshot(Path("data/yahoo/us-development"))
 returns = calculate_returns(snapshot.prices, calendar=snapshot.metadata["calendar"])
