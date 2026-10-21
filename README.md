@@ -25,7 +25,8 @@ pilot uses a current directory and 2023 training history, with accepted
 survivorship/selection bias. Phase 3 now compares the fixed pilot’s three
 baselines over 2024 at zero and 10 bps per side using the Python accounting
 reference. Historical eligibility event mechanics are verified on synthetic data. Real
-historical sources, terminal accounting and stock-set selection remain pending. See [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md)
+historical sources and terminal accounting remain pending. Training-only subset
+selection and monthly native integration are now verified on synthetic panels. See [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md)
 and [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ## Getting started
@@ -102,12 +103,18 @@ concentration than equal weighting in this biased development year. These are
 exploratory reference results. The C++ replay implementation is now independently
 verified on offline fixtures; this change does not rerun or tune market results.
 
-## Historical eligibility groundwork
+## Historical eligibility and stock-set selection
 
 [Historical eligibility](docs/historical-eligibility.md) now provides stable IDs,
 as-of listing/membership/symbol/tradability evidence and held-position guards.
 Real historical source coverage and terminal accounting remain explicit gates;
 no reserved 2025 observations were used.
+
+[Stock selection](docs/stock-selection.md) now supports explicit K/search budgets,
+deterministic training-only correlation selection and selected-only minimum
+variance. [Monthly schedules](docs/selection-schedules.md) retain complete audited
+weight vectors and replay changing sets through C++ without altering replay v1.
+No subset size or method was tuned on market outcomes.
 
 ## Download market data
 

@@ -6,7 +6,8 @@ Status: Phases 1–3 are complete and verified on 2026-10-21.
 A real 30-stock pilot is frozen for 2023-12-29, with retained classification,
 mapping/activity evidence and raw-source replay. It accepts current-list bias.
 Matched 2024 broader baselines are verified with the Python reference; historical
-eligibility and stock-set selection remain planned.
+source and terminal accounting remain pending. Historical event and subset
+selection mechanics are now implemented on synthetic inputs.
 C++ replay and Python output validation are now implemented and verified on
 offline fixtures; the Phase 3 market comparison remains its recorded reference run. See
 [docs/market-discovery.md](docs/market-discovery.md) and
@@ -45,7 +46,8 @@ reference replay. Reference ledgers match the hand-calculated fixture. Phase 1
 adds validated Nasdaq Trader directory snapshots. Phase 2 adds classification,
 training-only eligibility/ranking, frozen pilot snapshots and evaluation-data
 audits. Phase 3 adds matched 2024 baseline comparisons and full reference ledgers.
-The latest checkpoint is 552 passing tests, including native replay parity. Real pilot inputs, selection replay
+The previous native checkpoint had 552 passing tests; 71 additional eligibility
+and selection tests are verified, including native replay parity. Real pilot inputs, selection replay
 and exploratory baseline accounting are verified; correlation-based stock-set
 selection remains untested.
 
@@ -251,12 +253,12 @@ Unknowns/conflicts and unsupported held outcomes fail. No real historical source
 coverage, ragged-panel return contract or terminal settlement model is claimed.
 See [docs/historical-eligibility.md](docs/historical-eligibility.md).
 
-## Phase 5: choose stock sets inside each training window
+## Phase 5: choose stock sets inside each training window — implementation verified on synthetic data
 
 After broader baselines, define the subset size `K`, objective, candidate method,
 tie rules and search budget before comparison. Correlation screening,
-clustering or a greedy risk-based method are candidates; no algorithm is chosen
-by this plan. Avoid exhaustive searches for the best historical outcome.
+clustering or a greedy risk-based method are candidates; the first implementation now uses the declared greedy mean-absolute-Pearson
+method described below, without market-driven selection or tuning. Avoid exhaustive searches for the best historical outcome.
 
 At each signal, determine eligible candidates from available information, select
 the subset, estimate its covariance and optimize its weights. Expand the target
@@ -274,6 +276,18 @@ Log every tried method/configuration, including failures and disappointing runs.
 Completion: selection, estimates and targets are unchanged by future-data
 mutation; repeated runs are deterministic; membership changes reconcile through
 the trade ledger; all comparisons include costs and declared universe limits.
+
+Implemented checkpoint: `greedy_mean_absolute_pearson_v1` requires caller-declared
+K and score budget, records every greedy candidate score, breaks exact ties by
+stable ID and fits 252-return windows through each decision. It optimizes the
+selected Ledoit–Wolf covariance and expands weights with zeros. Initial/true
+month-end schedules query decision-known eligibility, export audited fixed-v1
+bundles and reconcile changing sets through C++ at zero/10bps on synthetic panels.
+Future-data mutation leaves earlier decisions unchanged. Absolute correlation is
+an engineering choice, not proof of an optimal subset or superior performance.
+The complete-panel v1 limit remains; real historical eligibility requires Phase 4.
+See [stock selection](docs/stock-selection.md) and
+[selection schedules](docs/selection-schedules.md).
 
 ## Phase 6: frozen evaluation and C++ parity
 

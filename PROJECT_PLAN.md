@@ -10,6 +10,35 @@ Explore how stocks move together, construct diversified portfolios, and test whe
 
 ## Current progress and next task
 
+**Training-only stock-set selection and native integration (2026-10-21):**
+`research/selection.py` implements the explicitly declared engineering method
+`greedy_mean_absolute_pearson_v1`: seed the lowest mean absolute peer correlation,
+then greedily minimize mean absolute correlation to the chosen set. Exact ties
+use stable IDs. The caller must supply K and a sufficient fixed score budget;
+every evaluated candidate score is retained. Only the latest 252 consecutive
+XNYS returns through the decision enter fits. Selected-only Ledoit–Wolf covariance
+is optimized, then weights are expanded in full canonical order with zeros.
+This method was not chosen using market outcomes; absolute correlation penalizes
+strong negative correlation too, and no global or performance optimum is claimed.
+
+`research/selection_schedule.py` queries eligibility at initial/true month-end
+signals, exports explicit full vectors as unchanged **fixed** replay-v1 bundles,
+and retains/regenerates external selection audits and training panels. A selected
+submatrix is never presented as full-universe estimator diagnostics. After native
+accounting validation, research acceptance checks holdings entering each interval
+and actual trades against eligibility/exit safety, including an exit hidden by a
+zero post-trade weight. The original research audit/panel must remain retained
+outside the native snapshot. Complete fixed panels and returns greater than -1
+remain required; ragged IPO history and terminal settlements are not filled or
+silently translated into version 1.
+
+Verification: 29 selector tests and 12 integration tests pass, including
+zero/10bps native ledger parity and held-exit safety. The 12 integration tests
+also pass using the sanitizer engine. Ruff and diff checks pass. No real pilot,
+performance settings or reserved observations changed. See
+[stock selection](docs/stock-selection.md) and
+[selection schedules](docs/selection-schedules.md).
+
 **Historical eligibility groundwork (2026-10-21):**
 `research/eligibility.py` defines stable security IDs and source-referenced events
 with separate effective/known-at sessions. As-of audits exclude unknown state,
@@ -252,7 +281,8 @@ See `docs/reference-replay.md` for the API, numerical limitations and evidence.
 [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md) defines the staged work.
 Phases 1–3 are complete: directory discovery, a frozen real 30-security pilot,
 and matched broader development baselines are verified above. The existing
-Python reference supports exploratory runs; C++ replay is now implemented and verified on offline fixtures. Historical eligibility and subset selection remain planned.
+Python reference supports exploratory runs; C++ replay is now implemented and verified on offline fixtures. Historical eligibility and subset selection mechanics are verified on synthetic
+inputs; real historical evidence and frozen evaluation safeguards remain pending.
 
 **Implementation priority (user clarification, 2026-10-21):** build the reusable
 backtesting/testing foundation before performance tuning. Keep the frozen 30
@@ -264,8 +294,8 @@ matched strategy/cost configurations. Save configuration/run inventories,
 validated results and descriptive summaries, and exercise the entire path on
 synthetic fixtures. Keep the historical Phase 3 reference experiment immutable;
 production orchestration must use validated C++ outputs and keep the independent
-Python replay in tests. Do not add stock selection, tune caps or inspect holdout
-performance in this implementation task.
+Python replay in tests. Compose the new eligibility/selection APIs without tuning caps or inspecting
+holdout performance. Frozen-evaluation safeguards remain the next separate task.
 
 **Separate research gate: Phase 4 historical-source feasibility.**
 As-of membership, permanent identities/symbol changes, listings/suspensions,
@@ -293,7 +323,8 @@ on subsequent sessions after costs. Compare against equal weighting and
 minimum variance over the full candidate universe on matched dates; low training
 correlation alone is not an out-of-sample success criterion. Record all searches,
 avoid choosing sets using future outcomes, and keep final holdout data separate.
-Neither a subset selector nor a broadly validated strategy is implemented yet.
+A deterministic training-only subset selector is now synthetically verified;
+a broadly validated investment strategy is not established.
 The fixed broader universe and development protocol are verified above;
 historical universe rules and subset procedures remain to be specified; do not freeze a strategy from the two-stock diagnostics.
 
