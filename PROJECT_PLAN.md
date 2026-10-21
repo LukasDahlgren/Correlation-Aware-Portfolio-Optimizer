@@ -134,10 +134,33 @@ on synthetic inputs; production C++ accounting, output parsing/status, plotting,
 reporting and new production CLI commands remain unimplemented. The low-level
 statistics and optimizer APIs remain caller-controlled; the scheduler enforces
 252-return windows and calendar completeness. Section 5 defines the methods, and
-section 12 lists broader test requirements. No investment-performance claim has
-been evaluated. Prior local data/diagnostic runs below predate reference replay;
-their saved files and the reserved holdout have not been changed or evaluated
-in this implementation task.
+section 12 lists broader test requirements. No broadly validated investment
+strategy has been established. The original preparation/diagnostic artifacts
+remain unchanged; their development bundles have now been replayed as described
+below. The final holdout remains reserved.
+
+**Exploratory development reference replay (2026-10-21):** replayed the existing
+AAPL/MSFT bundles over 2021-01-04 through 2024-12-31: 1,005 sessions and 48 signals
+per strategy, USD 100,000 initial cash, the saved 60% cap and 10 bps per side.
+No targets were regenerated or parameters selected. Final net equity is
+USD 194,681.85 for Ledoit–Wolf, 194,395.72 for sample covariance and 202,736.49 for
+equal weighting (net total returns 94.68%, 94.40% and 102.74%). Annualized net
+volatility is respectively 24.1173%, 24.1248% and 24.1146%, using sample daily
+standard deviation times sqrt(252). Maximum drawdowns including initial capital
+are 32.7987%, 32.8493% and 31.8991%; currency fees paid are 404.28, 414.67 and
+255.14. Equal weighting ended higher with essentially identical volatility;
+this selected pair supplies no broader strategy or cap conclusion.
+
+Saved the reproducible script, settings, hashes, summaries, complete ledgers
+and matched zero-cost replays under the Git-ignored
+`runs/reference-replay-aapl-msft-development-v1/`; use `results-verified/` for
+continuation. Source snapshot/bundle hashes, exact development return agreement,
+all six replays' ledger reconciliation, saved-result verification and unchanged
+original inputs were checked. The script's lint/format checks pass. No production
+code changed; the last application-suite checkpoint remains 284 passing tests.
+The 2025 holdout was not replayed or used for tuning. C++ parity is still the next
+implementation; these reference results do not establish production-engine
+correctness or a successful investment strategy.
 
 **Exploratory optimization diagnostic (2026-10-21):** ran the verified local
 `data/yahoo/smoke-2024-01` AAPL/MSFT snapshot through statistics and both optimizers
