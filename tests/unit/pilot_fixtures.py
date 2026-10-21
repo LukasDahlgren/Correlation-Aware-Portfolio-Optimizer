@@ -27,9 +27,9 @@ def evidence_for(record, **changes):
     match.update(changes)
     return ClassificationEvidence(
         {
-            "idType": "ID_EXCH_SYMBOL",
+            "idType": "TICKER",
             "idValue": record["source_symbol"],
-            "micCode": "XNAS" if record["exchange_code"] == "Q" else "XNYS",
+            "micCode": "XNGS" if record["exchange_code"] == "Q" else "XNYS",
             "includeUnlistedEquities": False,
         },
         json.dumps([{"data": [match]}]).encode(),

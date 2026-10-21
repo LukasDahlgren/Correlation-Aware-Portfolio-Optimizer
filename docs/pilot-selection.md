@@ -1,11 +1,10 @@
 # Training-only eligibility and frozen pilot selection
 
-Phase 2 supplies audited Python APIs and an offline 30-stock demonstration. No
-real market pilot has been selected: that requires actual classification/mapping
-evidence and a history adapter whose activity conventions have been verified.
-The existing Yahoo adjusted-price adapter is unchanged. No new dependency, broad
-market download, performance comparison or holdout evaluation is part of this
-implementation.
+Phase 2 supplies audited screening APIs, a synthetic demonstration, and a
+public-source acquisition path using OpenFIGI and raw Yahoo chart responses. See
+[market pilot acquisition](market-pilot-acquisition.md) for source verification,
+protocols, caching and the live checkpoint. The existing adjusted-price downloader
+is unchanged. No performance comparison or holdout replay is included.
 
 ## Run the invented demonstration
 
@@ -36,7 +35,8 @@ print(pilot.selected_ids)
 ## Classification policy
 
 `portfolio_lab.data.screening.classification_decision` implements
-`openfigi-explicit-common-stock-v1`. It first excludes directory test issues,
+`openfigi-explicit-common-stock-v2` (v1 artifacts retain their original policy
+on replay). It first excludes directory test issues,
 ETFs, NextShares and exchanges other than Nasdaq/NYSE. For other candidates it
 requires an explicit `ClassificationEvidence`; missing evidence is unknown and
 ineligible. Directory names and ETF=false are never a positive classification.
@@ -50,10 +50,11 @@ depositary receipts; a broad common-stock field cannot override a different
 specific type. This conservative policy may reject other economically ordinary
 shares. It does not claim universal type coverage.
 
-Evidence contains the actual mapping request dictionary, original one-job JSON
-array response bytes and an aware UTC retrieval timestamp. The request must be
-`ID_EXCH_SYMBOL` with the exact directory source symbol, `micCode=XNAS` or `XNYS`
-as appropriate, and `includeUnlistedEquities=False`. No extra filters are
+Evidence contains the actual mapping request dictionary, original JSON array response bytes (with an explicit response index for batches) and an aware UTC retrieval timestamp. The request must be
+`TICKER` with the exact directory source symbol, the actual listing MIC
+(XNGS/XNMS/XNCM for Nasdaq Q/G/S, or XNYS for NYSE), and
+`includeUnlistedEquities=False`. Live v2 requests do not use ID_EXCH_SYMBOL, which
+requires a type filter, or the non-mapping parent MIC XNAS. No extra filters are
 accepted; filtering by type before recording the response could hide conflicting
 matches. The returned ticker must also match exactly. Multiple matches are
 ambiguous even if they look similar. Mapping/source-identifier compatibility
@@ -62,10 +63,10 @@ An explicit transport `error` can be retained with an empty response when no
 response was received. Service errors and malformed responses are acquisition
 failures, distinct from a genuine no-match/unknown classification.
 
-OpenFIGI acquisition is not automated here. Import retained requests/responses;
-there is no hidden classification request batch. The live API's rate limits and
-usage terms must be followed by the acquisition process, separately from this
-artifact importer. FIGIs are retained as classification evidence, while pilot
+The market acquisition adapter automates 10-job OpenFIGI batches within the
+public rate limit and retains original batch bodies and response indices. The
+core screening API also accepts imported evidence. See the acquisition guide for
+exact bounds, cache validation and unknown-identity handling. FIGIs are retained as classification evidence, while pilot
 IDs remain snapshot-local `source_file:exchange_code:source_symbol` strings.
 Duplicate eligible FIGIs or provider mappings fail instead of counting the same
 instrument twice. `ProviderMapping(symbol, reference)` supplies the independently
@@ -98,6 +99,7 @@ Supported observation columns and activity conventions:
 |---|---|---|
 | `provider_daily_traded_value` | `adjusted_close`, `traded_value` | Provider's documented daily currency traded value |
 | `as_traded_close_times_as_traded_volume` | `adjusted_close`, `close`, `volume` | Actual session closing price times volume in that session's actual shares |
+| `split_adjusted_close_times_inverse_split_adjusted_volume` | `adjusted_close`, `close`, `volume` | Split-only closing price times inversely split-adjusted share volume; used by the raw Yahoo adapter |
 
 The product is a closing-price activity proxy, not exact intraday traded value.
 No dividend-adjusted price is used in that product. An adapter must establish
@@ -109,10 +111,11 @@ adjustments affect training returns, not the as-traded activity proxy.
 
 The [Yahoo adjusted-close definition](https://help.yahoo.com/kb/SLN28256.html)
 includes dividend and split adjustments. That does not establish compatible
-volume units for this proxy. The current Yahoo loader therefore does not satisfy
-this activity contract automatically. A real pilot remains pending an approved
-source/adapter with the necessary evidence; there is no guessed conversion or
-silent alternative provider.
+volume units for this proxy. The existing adjusted-price loader therefore does not satisfy this activity
+contract automatically. The separate raw-chart adapter uses the documented
+split-only close/volume convention, with source evidence and no dividend factor
+or second volume adjustment. It preserves source null volume instead of the
+yfinance daily-history routine's conversion to zero.
 
 Prices must be finite and positive and imply finite returns greater than -1.
 The 253 price labels must be chronological, unique and complete, without extra
@@ -159,7 +162,10 @@ ranking. The same retained inputs reproduce identical audit and snapshot bytes.
 
 Any acquisition failure prevents freezing the whole pilot, even if 30 other
 stocks would qualify. Data-rule exclusions are distinct: e.g. insufficient
-history or wrong currency is recorded as a rule failure. Fewer than the configured
+history or wrong currency is recorded as a rule failure. An explicit chart
+no-data response can become `history_unavailable` only after the price-free
+identity check described in the acquisition guide; unknown identity remains
+ineligible, and transport/rate-limit failures continue to block freezing. Fewer than the configured
 number of eligible stocks also fails. No partial membership is returned.
 `PilotSelectionError` points to the saved failed audit and carries `selection`.
 Use `load_pilot_snapshot(path, allow_failed=True)` to inspect failed artifacts;

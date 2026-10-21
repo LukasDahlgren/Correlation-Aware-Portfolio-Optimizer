@@ -12,10 +12,13 @@ import pandas as pd
 from portfolio_lab.data.calendar import trading_sessions
 
 OPENFIGI_URL = "https://api.openfigi.com/v3/mapping"
-CLASSIFICATION_POLICY = "openfigi-explicit-common-stock-v1"
+LEGACY_CLASSIFICATION_POLICY = "openfigi-explicit-common-stock-v1"
+CLASSIFICATION_POLICY = "openfigi-explicit-common-stock-v2"
+NASDAQ_SEGMENT_MICS = {"Q": "XNGS", "G": "XNMS", "S": "XNCM"}
 ACTIVITY_CONVENTIONS = (
     "provider_daily_traded_value",
     "as_traded_close_times_as_traded_volume",
+    "split_adjusted_close_times_inverse_split_adjusted_volume",
 )
 
 
@@ -31,6 +34,7 @@ class ClassificationEvidence:
     response: bytes
     retrieved_at_utc: datetime
     error: str | None = None
+    response_index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -66,12 +70,13 @@ class ScreeningHistory:
     raw_response: bytes
     provider: str
     provider_symbol: str
-    currency: str
+    currency: str | None
     calendar: str
     exchange_mic: str
     activity_convention: str
     activity_reference: str
     retrieved_at_utc: datetime
+    unavailable_reason: str | None = None
 
 
 class ScreeningError(ValueError):
@@ -96,9 +101,14 @@ def candidate_id(record: dict[str, Any]) -> str:
 
 
 def classification_decision(
-    record: dict[str, Any], evidence: ClassificationEvidence | None
+    record: dict[str, Any],
+    evidence: ClassificationEvidence | None,
+    *,
+    policy: str = CLASSIFICATION_POLICY,
 ) -> tuple[list[str], str | None]:
     """Require an unambiguous, exact exchange-symbol common-stock classification."""
+    if policy not in (CLASSIFICATION_POLICY, LEGACY_CLASSIFICATION_POLICY):
+        raise ValueError(f"Unsupported classification policy: {policy}")
     reasons = []
     if record["is_test"]:
         reasons.append("test_security")
@@ -113,12 +123,20 @@ def classification_decision(
     if evidence is None:
         return ["classification_unknown"], None
     utc_label(evidence.retrieved_at_utc)
-    expected_mic = "XNYS" if record["exchange_code"] == "N" else "XNAS"
+    expected_mic = "XNYS"
+    expected_id_type = "TICKER"
+    if record["exchange_code"] == "Q":
+        expected_mic = NASDAQ_SEGMENT_MICS.get(record["market_category"])
+    if policy == LEGACY_CLASSIFICATION_POLICY:
+        expected_id_type = "ID_EXCH_SYMBOL"
+        expected_mic = "XNYS" if record["exchange_code"] == "N" else "XNAS"
+    if expected_mic is None:
+        return ["classification_identity_unverified"], None
     request = evidence.request
     if not isinstance(request, dict):
         return ["classification_response_invalid"], None
     if (
-        request.get("idType") != "ID_EXCH_SYMBOL"
+        request.get("idType") != expected_id_type
         or request.get("idValue") != record["source_symbol"]
         or request.get("micCode") != expected_mic
         or request.get("includeUnlistedEquities") is not False
@@ -131,13 +149,18 @@ def classification_decision(
         response = json.loads(evidence.response)
     except (ValueError, UnicodeDecodeError):
         return ["classification_response_invalid"], None
-    if (
-        not isinstance(response, list)
-        or len(response) != 1
-        or not isinstance(response[0], dict)
-    ):
+    if not isinstance(response, list):
         return ["classification_response_invalid"], None
-    job = response[0]
+    index = evidence.response_index
+    if index is None:
+        if len(response) != 1:
+            return ["classification_response_invalid"], None
+        index = 0
+    if type(index) is not int or index < 0 or index >= len(response):
+        return ["classification_response_invalid"], None
+    job = response[index]
+    if not isinstance(job, dict):
+        return ["classification_response_invalid"], None
     if "error" in job:
         return ["classification_fetch_failed"], None
     matches = job.get("data")
@@ -227,6 +250,8 @@ def history_ranking_value(
             "provider_identity_mismatch",
             "History provider/symbol does not match request",
         )
+    if history.unavailable_reason is not None:
+        raise ScreeningError("history_unavailable", history.unavailable_reason)
     if history.currency != request.currency:
         raise ScreeningError(
             "currency_mismatch", f"Expected {request.currency}, got {history.currency}"
@@ -295,7 +320,7 @@ def history_ranking_value(
         if (close <= 0).any() or (volume < 0).any():
             raise ScreeningError(
                 "invalid_activity_values",
-                "As-traded close must be positive and volume nonnegative",
+                "Activity close must be positive and volume nonnegative",
             )
         with np.errstate(over="ignore", invalid="ignore"):
             values = close * volume

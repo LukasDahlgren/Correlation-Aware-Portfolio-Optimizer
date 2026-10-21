@@ -135,7 +135,7 @@ def test_malformed_classification_is_recorded(record, payload):
 @pytest.mark.parametrize(
     "field,value",
     [
-        ("idType", "TICKER"),
+        ("idType", "ID_EXCH_SYMBOL"),
         ("idValue", "AAAA-A"),
         ("micCode", "XNYS"),
         ("includeUnlistedEquities", True),

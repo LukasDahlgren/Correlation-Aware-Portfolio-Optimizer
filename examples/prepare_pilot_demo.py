@@ -54,9 +54,9 @@ def prepare_demo(output: Path) -> Path:
         elif symbol == "NYCO":
             security_type = "Closed-End Fund"
         request = {
-            "idType": "ID_EXCH_SYMBOL",
+            "idType": "TICKER",
             "idValue": symbol,
-            "micCode": "XNAS" if record["exchange_code"] == "Q" else "XNYS",
+            "micCode": "XNGS" if record["exchange_code"] == "Q" else "XNYS",
             "includeUnlistedEquities": False,
         }
         response = [

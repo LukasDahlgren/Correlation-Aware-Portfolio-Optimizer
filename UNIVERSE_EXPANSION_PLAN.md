@@ -2,9 +2,9 @@
 
 Date: 2026-10-21
 
-Status: Phase 1 discovery and Phase 2 screening/pilot APIs are implemented and
-verified on 2026-10-21. A synthetic 30-stock pilot is reproducible; the real market
-pilot remains pending actual classification/mapping and verified activity inputs.
+Status: Phase 1 discovery and Phase 2 are complete and verified on 2026-10-21.
+A real 30-stock pilot is frozen for 2023-12-29, with retained classification,
+mapping/activity evidence and raw-source replay. It accepts current-list bias.
 Broader baselines, historical eligibility and stock-set selection remain planned.
 C++ remains the intended production simulation engine. See
 [docs/market-discovery.md](docs/market-discovery.md) and
@@ -42,8 +42,9 @@ validated adjusted returns, sample/Ledoit–Wolf covariance, minimum variance,
 reference replay. Reference ledgers match the hand-calculated fixture. Phase 1
 adds validated Nasdaq Trader directory snapshots. Phase 2 adds classification,
 training-only eligibility/ranking, frozen pilot snapshots and evaluation-data
-audits. The latest checkpoint is 476 passing tests, including 110 screening/pilot
-cases. This does not verify real market pilot inputs or stock-set selection.
+audits. The latest checkpoint is 500 passing tests, including 24 source-adapter
+cases. Real pilot inputs and selection replay are verified; performance and
+correlation-based stock-set selection remain untested.
 
 The Yahoo price downloader takes a supplied symbol list. It does not itself classify
 ordinary shares, screen liquidity or reconstruct historical membership. The new
@@ -121,7 +122,7 @@ historical membership. Source metadata keeps the footer timezone unknown.
 No new CLI, ranking or price acquisition was added. Usage scope and remaining
 rights questions are documented in the discovery guide.
 
-## Phase 2: training-only eligibility and a reproducible pilot — APIs verified; real inputs pending
+## Phase 2: training-only eligibility and a reproducible pilot — complete
 
 First establish a classification source/policy. ETF=false alone does not prove
 ordinary common shares. Exclude test securities and unsupported types such as
@@ -164,10 +165,16 @@ audits 40 invented records and freezes 30, with reproducible hashes and future-d
 isolation tests. Fetch errors block the whole pilot; rule exclusions remain
 distinct and audited. No minimum liquidity threshold was introduced.
 
-The real pilot is not complete. Actual OpenFIGI/mapping evidence and a verified
-activity provider/adapter must be supplied, along with initial decision dates
-and request settings, before market acquisition. No real broader universe or
-performance was evaluated. See the pilot guide for the exact API/source boundary.
+The real pilot is complete: `data/market_pilot.py` acquired and verified the
+current directory's OpenFIGI v2 classifications and Yahoo identities/activity.
+A protocol saved before bulk prices fixed decision 2023-12-29, 253 training
+prices and 60 activity sessions, ranking/ties, request limits and accepted
+current-list bias. The frozen 30 names and every candidate audit replay from
+retained source bytes. One failed batch was preserved and recovered separately;
+there are no unresolved acquisition failures. No evaluation performance or
+reserved 2025 daily observations were used. See
+[the acquisition guide](docs/market-pilot-acquisition.md) for actual counts,
+local artifact paths, source evidence and reproducible commands.
 
 ## Phase 3: broader fixed-universe baselines
 
@@ -180,6 +187,11 @@ Use the same 30-stock complete panel, evaluation dates and accounting rules for:
 - Monthly equal weighting of the entire pilot universe.
 - Ledoit–Wolf minimum variance over the entire pilot universe.
 - Sample-covariance minimum variance as a diagnostic comparator.
+
+Keep the frozen 30 securities throughout baseline development. The pilot contains
+29 companies, including both Alphabet share classes. Its size is an engineering
+scope decision, not a performance finding. Test larger universes later under a
+separately declared protocol; do not change membership to improve these results.
 
 Use `max_weight=1.0` as the initial baseline. Record concentration rather than
 assuming that more candidate stocks automatically creates diversified weights.
@@ -257,13 +269,10 @@ changes in separate reviewable tasks.
 
 ## Completion checks and open decisions
 
-- Phase 1 discovery and Phase 2 APIs/synthetic pilot are verified; real pilot
-  inputs remain the next gate before Phase 3.
-- Confirm directory access/usage conditions and ordinary-share classification
-  coverage before implementing eligibility.
-- Finalize the liquidity measure, any threshold, data request limits and pilot
-  dates before performance inspection.
-- Choose an honest historical-data policy and experiment/holdout protocol.
+- Phase 1 discovery and Phase 2's real 30-stock pilot are complete and verified.
+- Classification/activity conventions, dates, ranking and bounded requests were
+  declared and retained; unknown coverage and current-list bias remain explicit.
+- Declare the fresh Phase 3 evaluation/holdout protocol before later acquisition.
 - Establish broader baselines before choosing a subset algorithm or tuning caps.
 - Update `PROJECT_PLAN.md`, usage docs and verification evidence at each stage.
   Follow the repository's offline-test, no-silent-repair and accounting rules.

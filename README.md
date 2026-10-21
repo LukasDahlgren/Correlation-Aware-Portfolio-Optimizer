@@ -18,10 +18,11 @@ documents hand-worked accounting.
 A tests-only Python reference replays bundles against hand-calculated accounting.
 The C++ CLI supports help and version output; C++ simulation is not implemented yet.
 
-Expansion Phases 1 and 2 now have verified discovery/screening APIs and a runnable
-synthetic 30-stock pilot. A real pilot still needs verified classification,
-provider mapping and activity inputs. Broader portfolio baselines and subset
-selection remain planned. See [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md)
+Expansion Phases 1 and 2 are complete: discovery/screening APIs, an offline
+synthetic demonstration and a frozen 30-stock market pilot are verified. The market
+pilot uses a current directory and 2023 training history, with accepted
+survivorship/selection bias. Broader portfolio baselines and subset selection
+remain planned. See [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md)
 and [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ## Getting started
@@ -71,8 +72,14 @@ APIs require explicit common-stock classification and provider mapping evidence,
 fetch failures, source hashes and deterministic ranks. Failed acquisitions prevent
 freezing a pilot; missing later evaluation data fails without replacement.
 See [docs/pilot-selection.md](docs/pilot-selection.md) for the APIs and contracts.
-The existing Yahoo loader does not automatically establish compatible activity
-units. No real market pilot or investment result is claimed by this example.
+The synthetic example makes no investment claim. A separate staged market
+acquisition adapter verifies classification, provider identities and compatible
+Yahoo Close/Volume units. See [market pilot acquisition](docs/market-pilot-acquisition.md)
+for the verified 2023-12-29 pilot, source limitations and reproduction commands.
+Evaluation and reserved 2025 daily observations were not requested.
+Phase 3 development keeps the same frozen 30 securities (29 companies, including
+both Alphabet share classes). Larger universes will be separate experiments;
+30 has not been established as an optimal portfolio size.
 
 ## Download market data
 

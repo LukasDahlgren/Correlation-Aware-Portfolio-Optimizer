@@ -10,40 +10,46 @@ Explore how stocks move together, construct diversified portfolios, and test whe
 
 ## Current progress and next task
 
-**Completed Phase 2 API implementation (2026-10-21):** added explicit
-OpenFIGI common-stock evidence validation, independent provider-symbol mapping,
-253-session price/252-return checks, compatible listing/calendar/currency checks,
-and 60-session median activity ranking. Unknown classification/mapping is
-ineligible; declared unsupported types are excluded. The activity contract accepts
-documented provider traded value or verified as-traded close/volume, with source
-bytes, retrieval times and convention evidence. The Yahoo adapter is unchanged
-and does not automatically satisfy this contract.
+**Completed Phase 2 market pilot (2026-10-21):** the public-source acquisition
+adapter now retains Nasdaq directory, OpenFIGI classification and raw Yahoo
+chart evidence, with explicit source-symbol/exchange mapping. Policy v2 uses
+unfiltered TICKER requests with actual listing MICs; legacy v1 snapshots still
+replay under their original policy. Activity uses split-adjusted Close times
+inverse-split-adjusted Volume, with documented units; adjusted close supplies
+training returns only. Missing observations are never filled.
 
-`build_pilot_snapshot` requests only the initial training range, sequentially,
-with one candidate/call, zero retries/fallbacks and a declared request ceiling.
-All candidates, rule exclusions, acquisition errors, ranks and frozen IDs are
-saved alongside exact source bytes, configuration digest and hashes. Any
-acquisition failure prevents freezing; insufficient eligibility also fails with
-a saved audit. Loading verifies inputs and reproduces selection without requests.
-A separate evaluation-data audit enforces frozen membership and complete later
-prices, recording failures without substituting stocks or fabricating returns.
+The declared decision is 2023-12-29, with 253 training prices from 2022-12-28
+and a trailing 60-session activity median. The audit covers 13,293 listings,
+with 3,646 eligible and 9,647 excluded. Thirty securities are frozen mechanically;
+there is no liquidity threshold or performance-driven name selection. Every
+listing, exclusion, acquisition outcome, median and rank is retained. Unknown
+classifications/mappings are ineligible; unresolved acquisition failures prevent
+freezing the whole pilot. Raw source replay reproduces the frozen audit.
 
-Verification: all 476 Python tests pass, including 110 new screening/pilot cases;
-Ruff lint/format and diff checks pass. Tests include hand-worked medians, split
-units, deterministic 30-stock snapshots, future-data mutation, limits/fetch
-failures, source tampering and frozen evaluation failures. The runnable offline
-`examples/prepare_pilot_demo.py` audits 40 invented listings and selects S031
-through S002; verified local output is `data/pilot-demo-2024-01-31-v4/pilot/`.
-No real classifications, market history, performance or reserved holdout were
-acquired/evaluated. No dependencies or C++ sources changed; C++ checks were not
-rerun. See [docs/pilot-selection.md](docs/pilot-selection.md).
+The local protocol, source manifest, selection summary and verification are in
+`runs/pilot-market-2023-12-29-v1/`; caches are in
+`data/pilot-market-2023-12-29-v1/`. One failed classification batch was retained
+and recovered by a separately declared identical-request pass. No source error
+was silently dropped. These ignored local artifacts are not redistributed.
+See [docs/market-pilot-acquisition.md](docs/market-pilot-acquisition.md) for counts,
+source evidence, bounds and reproduction commands.
 
-**Real pilot remains pending:** OpenFIGI responses are imported evidence, not
-an implemented bulk acquisition service. Real classification/mapping coverage,
-a history adapter with independently verified activity definitions, acquisition
-limits and an initial decision date still need to be supplied/frozen. Current
-membership/classification is explicitly a biased demonstration policy, not a
-historical-universe claim. The synthetic example verifies mechanics only.
+Verification: all 500 Python tests pass; Ruff lint/format and diff checks pass.
+Tests cover original batch bytes/indexing, cache tampering, source identity,
+missing volume, split units, unavailable history and acquisition-to-freeze replay,
+in addition to the existing eligibility/accounting tests. No dependencies or
+C++ sources changed; C++ checks were not rerun. The offline 40-listing/30-stock
+synthetic demonstration remains available.
+
+This is a current-directory/classification demonstration with accepted
+survivorship/selection bias, not historical membership evidence. No performance
+comparison, evaluation daily data or reserved 2025 daily observations were used.
+
+**Development scope:** keep these same 30 securities throughout Phase 3 baseline
+development. They represent 29 companies because GOOG and GOOGL are distinct
+Alphabet share classes. Thirty is a manageable pilot size, not an empirically
+optimal portfolio size. Expanding the universe requires a separate experiment
+with its rules declared before evaluating results.
 
 **Completed expansion Phase 1 (2026-10-21):** added
 `portfolio_lab.data.discovery` with strict Nasdaq/other-listings parsing,
@@ -101,7 +107,7 @@ historical evidence, not a guarantee about later changes.
 |---|---|
 | CLI parser construction and command-handler dispatch | `src/portfolio_lab/cli.py`, `src/portfolio_lab/commands/` |
 | Explicit common-stock classification, training-window price/activity checks, deterministic pilot ranking and complete cached audits | `src/portfolio_lab/data/screening.py`, `src/portfolio_lab/research/pilot.py` |
-| Offline 30-stock pilot demonstration and frozen-membership evaluation validation | `examples/prepare_pilot_demo.py`, `tests/unit/test_screening.py`, `tests/unit/test_pilot.py` |
+| Public-source acquisition, source replay and offline 30-stock pilot demonstration and frozen-membership evaluation validation | `src/portfolio_lab/data/market_pilot.py`, `examples/prepare_market_pilot.py`, `examples/prepare_pilot_demo.py`, `tests/unit/test_market_pilot.py` |
 | Current Nasdaq/other-exchange directory discovery, deterministic raw/normalized snapshots and independent hash/reparse validation | `src/portfolio_lab/data/discovery.py`, `tests/unit/test_discovery.py` |
 | Yahoo daily downloads, calendar/currency validation and snapshots with provenance/checksums | `src/portfolio_lab/data/yahoo.py` |
 | Shared exchange-session ranges for downloads and preparation | `src/portfolio_lab/data/calendar.py` |
@@ -146,22 +152,18 @@ See `docs/reference-replay.md` for the API, numerical limitations and evidence.
 
 **Priority update (2026-10-21): market-sourced universe expansion.**
 [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md) defines the staged work.
-Phase 1 discovery and Phase 2 screening/pilot APIs are implemented and verified
+Phase 1 discovery and Phase 2's real 30-stock pilot are complete and verified
 above. The existing Python reference supports exploratory baseline runs; C++
-remains the production replay goal. No real broader pilot or subset selection
-has been verified.
+remains the production replay goal. Subset selection remains planned.
 
-**Next concrete task: satisfy the real-pilot source gate, then prepare Phase 3.**
-Supply retained unambiguous classification evidence and verified provider-symbol
-mappings for a declared discovery snapshot, and implement/select a history adapter
-with independently established activity conventions. Freeze the decision date,
-requests/rules and pilot inputs before acquisition; run and retain the complete
-candidate audit and selected 30 IDs. Do not infer volume units from Yahoo adjusted
-close or turn unknown classification into an ordinary share. If sources remain
-unavailable, retain the synthetic demonstration and clearly label that limit.
-Then declare the fresh Phase 3 protocol (evaluation/holdout dates, source bias,
-metrics, costs and full-universe baselines) before obtaining/evaluating its later
-data. Keep the existing AAPL/MSFT and reserved 2025 artifacts unchanged.
+**Next concrete task: declare and implement Phase 3 broader baselines.**
+Freeze a fresh evaluation protocol before acquiring later daily data: use the
+frozen 30 IDs, matched dates, explicit holdout boundaries, accepted current-list
+bias, primary metrics, and costs. Compare monthly equal weighting, Ledoit–Wolf
+minimum variance and sample-covariance minimum variance with `max_weight=1.0`,
+at zero and 10 basis points. Record concentration and complete accounting ledgers;
+missing later data fails without replacing a stock. Keep the existing AAPL/MSFT
+and reserved 2025 artifacts unchanged. Do not tune caps or subsets in this step.
 
 **Deferred engineering task: first C++ replay vertical slice with ledger parity.**
 
@@ -210,10 +212,9 @@ Neither a subset selector nor a broadly validated strategy is implemented yet.
 The broader universe, subset rules and fresh experiment protocol remain to be
 specified; do not freeze a strategy from the two-stock diagnostics.
 
-**Remaining work and blockers:** discovery and screening/pilot APIs are verified
-on synthetic inputs. Actual classification/mapping coverage, verified activity
-data/adapter, pilot dates and the fresh experiment protocol remain the gate for
-a real pilot and broader experiments. Current directory data cannot support historical
+**Remaining work and blockers:** the market pilot is frozen and source-replay
+verified. A fresh experiment/holdout protocol and later complete panel are the
+next gate for broader baselines. Current directory data cannot support historical
 membership or delisting claims; broader data usage rights need separate review.
 There is no known blocker for the deferred C++ slice.
 The reference's continuous accounting and future-return isolation are verified

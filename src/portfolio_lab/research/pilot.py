@@ -17,6 +17,7 @@ from portfolio_lab.data.discovery import DirectorySnapshot, load_nasdaq_snapshot
 from portfolio_lab.data.preparation import calculate_returns
 from portfolio_lab.data.screening import (
     CLASSIFICATION_POLICY,
+    LEGACY_CLASSIFICATION_POLICY,
     OPENFIGI_URL,
     ClassificationEvidence,
     HistoryRequest,
@@ -89,6 +90,7 @@ class PilotSelection:
     candidates: tuple[dict[str, Any], ...]
     selected_ids: tuple[str, ...]
     failure: str | None
+    classification_policy: str = CLASSIFICATION_POLICY
 
 
 class PilotSelectionError(ValueError):
@@ -135,12 +137,16 @@ def _history_requests(
     classifications: dict[str, ClassificationEvidence],
     mappings: dict[str, ProviderMapping],
     config: PilotConfig,
+    *,
+    classification_policy: str = CLASSIFICATION_POLICY,
 ) -> list[HistoryRequest]:
     sessions = _validate_config(config)
     requests = []
     for record in directory.records:
         identity = candidate_id(record)
-        reasons, _ = classification_decision(record, classifications.get(identity))
+        reasons, _ = classification_decision(
+            record, classifications.get(identity), policy=classification_policy
+        )
         if not reasons and not _mapping_reason(mappings.get(identity)):
             requests.append(_request(record, mappings[identity], config, sessions))
     return requests
@@ -152,6 +158,8 @@ def select_pilot(
     mappings: dict[str, ProviderMapping],
     histories: dict[str, ScreeningHistory | HistoryFailure],
     config: PilotConfig,
+    *,
+    classification_policy: str = CLASSIFICATION_POLICY,
 ) -> PilotSelection:
     """Audit every discovered candidate, then rank by descending 60-session median.
 
@@ -176,12 +184,14 @@ def select_pilot(
     used_figis = set()
     for record in directory.records:
         identity = candidate_id(record)
-        reasons, figi = classification_decision(record, classifications.get(identity))
+        reasons, figi = classification_decision(
+            record, classifications.get(identity), policy=classification_policy
+        )
         mapping = mappings.get(identity)
         audit = {
             "candidate_id": identity,
             "directory_record": record,
-            "classification_policy": CLASSIFICATION_POLICY,
+            "classification_policy": classification_policy,
             "figi": figi,
             "provider_symbol": mapping.symbol if mapping else None,
             "mapping_reference": mapping.reference if mapping else None,
@@ -254,7 +264,9 @@ def select_pilot(
             audit["selected"] = True
             selected.append(audit["candidate_id"])
     audits.sort(key=_candidate_order)
-    return PilotSelection(config, tuple(audits), tuple(selected), failure)
+    return PilotSelection(
+        config, tuple(audits), tuple(selected), failure, classification_policy
+    )
 
 
 def _candidate_order(audit: dict) -> tuple[str, str]:
@@ -280,7 +292,7 @@ def _selection_record(selection: PilotSelection) -> dict:
         "config": _config_record(selection.config),
         "data_origin": _data_origin(selection.config),
         "universe_policy": UNIVERSE_POLICY,
-        "classification_policy": CLASSIFICATION_POLICY,
+        "classification_policy": selection.classification_policy,
         "training_price_count": 253,
         "training_return_count": 252,
         "activity_sessions": 60,
@@ -348,6 +360,7 @@ _HISTORY_FIELDS = (
     "exchange_mic",
     "activity_convention",
     "activity_reference",
+    "unavailable_reason",
 )
 
 
@@ -370,7 +383,9 @@ def _restore_history(
         return HistoryFailure(**record["failure"])
     fields = {}
     for field in _HISTORY_FIELDS:
-        fields[field] = record[field]
+        fields[field] = (
+            record.get(field) if field == "unavailable_reason" else record[field]
+        )
     retrieved_at = datetime.fromisoformat(record["retrieved_at_utc"])
     utc_label(retrieved_at)
     return ScreeningHistory(
@@ -425,6 +440,7 @@ def build_pilot_snapshot(
             "url": OPENFIGI_URL,
             "retrieved_at_utc": utc_label(evidence.retrieved_at_utc),
             "error": evidence.error,
+            "response_index": evidence.response_index,
         }
     for identity, mapping in mappings.items():
         inputs["mappings"][identity] = asdict(mapping)
@@ -531,7 +547,8 @@ def load_pilot_snapshot(
         ):
             raise ValueError("Unsupported pilot snapshot schema/kind")
         if (
-            metadata.get("classification_policy") != CLASSIFICATION_POLICY
+            metadata.get("classification_policy")
+            not in (CLASSIFICATION_POLICY, LEGACY_CLASSIFICATION_POLICY)
             or metadata.get("universe_policy") != UNIVERSE_POLICY
         ):
             raise ValueError("Unsupported pilot snapshot policy")
@@ -576,6 +593,7 @@ def load_pilot_snapshot(
                 _read_inside(directory, evidence["raw_file"]),
                 datetime.fromisoformat(evidence["retrieved_at_utc"]),
                 error=evidence["error"],
+                response_index=evidence.get("response_index"),
             )
         mappings = {}
         for identity, mapping in inputs["mappings"].items():
@@ -586,12 +604,25 @@ def load_pilot_snapshot(
                 raise ValueError("Unverified history source reference")
             histories[identity] = _restore_history(history, directory)
         discovery = load_nasdaq_snapshot(directory / "directory")
-        requests = _history_requests(discovery, classifications, mappings, config)
+        requests = _history_requests(
+            discovery,
+            classifications,
+            mappings,
+            config,
+            classification_policy=metadata["classification_policy"],
+        )
         if set(histories) != {request.candidate_id for request in requests}:
             raise ValueError(
                 "Cached history set differs from classified/mapped requests"
             )
-        result = select_pilot(discovery, classifications, mappings, histories, config)
+        result = select_pilot(
+            discovery,
+            classifications,
+            mappings,
+            histories,
+            config,
+            classification_policy=metadata["classification_policy"],
+        )
         expected = _selection_record(result)
         if (
             _read_inside(directory, "audit.json") != _json_bytes(expected)
