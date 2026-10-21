@@ -64,7 +64,59 @@ Usage is documented in [README.md](README.md), [docs/market-data.md](docs/market
 
 **Remaining work and blockers:** no known blocker for reference replay. The low-level statistics and optimizer APIs remain caller-controlled; the scheduler enforces 252-return windows and calendar completeness. Plotting, Python reference replay, C++ accounting/output parsing and new CLI commands remain unimplemented. Continuous evaluation/accounting and future-return equity isolation have not yet been tested because replay does not exist. Section 5 defines the methods, and section 12 lists broader test requirements. No investment-performance claim has been evaluated.
 
+**Exploratory optimization diagnostic (2026-10-21):** ran the verified local
+`data/yahoo/smoke-2024-01` AAPL/MSFT snapshot through statistics and both optimizers
+with a 60% cap. Its 21 prices yield only 20 daily returns (2024-01-03 through
+2024-01-31), so this is a same-window diagnostic, not the 252-observation rolling
+strategy or an out-of-sample result. Ledoit–Wolf targets approximately
+40.94%/59.06%, sample targets 40%/60%, versus equal weights 50%/50%; correlation is
+approximately 0.6274. Saved the rerun script, source identity, return window,
+matrices, solver diagnostics and results under the Git-ignored
+`runs/optimization-smoke-2024-01-v1/`. Source verification and script lint/format
+checks passed. This does not evaluate replay, execution costs, a holdout or
+investment performance; reference replay remains the next implementation.
+
 **Accepted development scope:** Yahoo Finance, a declared fixed universe, one calendar/currency, and survivorship/selection bias accepted and labelled. Keep downloaded data out of Git. Permanent asset IDs, point-in-time membership and delisting treatment are still future work.
+
+**Longer-history preparation (2026-10-21):** retained AAPL/MSFT and declared the
+protocol before acquisition in
+`runs/history-aapl-msft-2020-2025-v1/protocol.json`. Downloaded the inclusive
+2020-01-01 / exclusive 2026-01-01 request to
+`data/yahoo/aapl-msft-2020-2025-v1/`: 1,508 complete price sessions from 2020-01-02
+through 2025-12-31, producing 1,507 daily return observations. Initial training is
+2020 (252 returns through the 2020-12-31 valuation); development evaluation is
+2021-01-04 through 2024-12-31 (1,005 sessions). Reserved 2025-01-02 through
+2025-12-31 (250 sessions) as the final holdout before downloading. Holdout schema
+and calendar coverage were validated; no holdout strategy performance was
+inspected or used for tuning. A final evaluation still requires a frozen,
+verified procedure.
+
+Generated and reloaded Ledoit–Wolf, sample and equal-weight development bundles
+under `runs/history-aapl-msft-2020-2025-v1/{ledoit_wolf,sample,equal_weight}/`, each
+with 48 initial/month-end signals and 252-return training windows. Common settings
+are a 60% target cap, USD 100,000 initial capital and 10 bps per side; costs are
+recorded inputs, not simulated results. Snapshot checksums, full exchange calendar,
+return validation, actual development scheduling and all three bundle round trips
+passed; `validation.json` records counts and verification. Data and generated
+bundles remain Git-ignored local artifacts. This two-stock development case does
+not replace the intended broader MVP universe. No source code changed in this
+preparation task; reference replay remains the next implementation needed before
+measuring net performance.
+
+**252-return optimization rerun (2026-10-21):** reran the single-window comparison
+on the initial declared training window, 2020-01-03 through 2020-12-31, keeping
+the 60% cap and the 2025 holdout reserved. Both Ledoit–Wolf and sample solutions
+allocate approximately 40% AAPL / 60% MSFT, versus the equal-weight 50% / 50%.
+Under the common Ledoit–Wolf covariance model, estimated daily volatility is
+approximately 2.6764% for the optimized allocations and 2.6867% for equal weights.
+These are fitted risk estimates on the training window, not future realized risk
+or net performance; the previous 20-return diagnostic covers a different period.
+Saved the rerun script, full input provenance, 252 returns, matrices and solver
+results in `runs/optimization-252-aapl-msft-2020-v1/`. The saved CSVs reproduce
+exactly; allocations match the initial targets in the development bundles and
+the analytic capped two-asset solution. Sample covariance and reported risk
+values were independently checked. Script lint/format and diff whitespace checks
+pass. Reference replay remains the next implementation.
 
 For a new agent: read `AGENTS.md`, this progress section and the relevant methodology sections, then inspect the owning modules and tests before changing code. The milestone table in section 11 is the broader roadmap; partial data-preparation work does not mean its full simulation milestones are complete.
 
