@@ -115,6 +115,7 @@ insufficient history and contextual failures. Mutating every future return after
 a chosen signal leaves estimates and weights on or before that signal unchanged.
 
 This establishes target generation and timing, not realized accounting or
-investment performance. Run bundles, continuous replay, reporting and final
+investment performance. [Run bundles](run-bundles.md) can now save the selected
+strategy's targets and diagnostics. Continuous replay, reporting and final
 holdout evaluation remain planned. Callers must still freeze their universe,
 parameters and holdout boundaries before evaluation.

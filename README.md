@@ -9,8 +9,9 @@ will simulate holdings, rebalancing, and transaction costs.
 **Status:** the Python CLI supports Yahoo Finance downloads, help and version
 output. Python APIs load verified snapshots, calculate daily returns and estimate
 training-window correlations and covariance, solve constrained minimum-variance
-portfolios, and generate calendar-aware rolling target schedules. The C++ CLI
-supports help and version output; simulation is not implemented yet.
+portfolios, generate calendar-aware rolling target schedules, and save/load
+validated version-1 run bundles. A tiny fixture documents hand-worked accounting.
+The C++ CLI supports help and version output; simulation is not implemented yet.
 
 ## Getting started
 
@@ -105,8 +106,7 @@ or invalid output raise `OptimizationError`; invalid inputs raise `ValueError`.
 There is no fallback, clipping or renormalization. Singular covariance matrices
 are accepted, but may have multiple optimal allocations. See
 [docs/optimization.md](docs/optimization.md) for solver settings, diagnostics,
-numerical tolerances and limitations. Run bundles and an optimization CLI command
-remain planned.
+numerical tolerances and limitations. An optimization CLI command remains planned.
 
 ## Generate rolling target schedules
 
@@ -141,6 +141,19 @@ execution. No holdings, costs or performance are simulated. See
 [docs/walk-forward.md](docs/walk-forward.md) for an offline example, diagnostics
 and validation rules. This is a Python API; no scheduling CLI command exists yet.
 
+## Save simulation inputs
+
+`portfolio_lab.run_bundle.write_run_bundle` saves a selected strategy's evaluation
+returns, targets, signal diagnostics and declared source/software/holdout records
+to a new directory. `load_run_bundle` validates hashes, complete calendars, weights
+and independently derived next-session executions. Existing runs are never
+overwritten. See [docs/run-bundles.md](docs/run-bundles.md) for an offline example
+and [contracts/run-bundle-v1.md](contracts/run-bundle-v1.md) for the exact format.
+
+The [tiny accounting fixture](tests/fixtures/tiny_accounting/README.md) contains
+hand-calculated expected costs and equity. Python reference replay and C++
+simulation remain the next work; no strategy performance has been evaluated.
+
 ## Development checks
 
 ```bash
@@ -158,14 +171,15 @@ ctest --test-dir build --output-on-failure
 | `src/portfolio_lab/commands/` | Python CLI command handlers |
 | `src/portfolio_lab/data/` | Yahoo downloads, exchange calendars and snapshot preparation |
 | `src/portfolio_lab/research/` | Training-window statistics, portfolio optimization and rolling schedules |
+| `src/portfolio_lab/run_bundle.py` | Versioned run input writing, loading and validation |
 | `cpp/src/` | C++ sources; currently the CLI entry point only |
 | `cpp/include/portfolio/` | Reserved for engine headers |
 | `cpp/tests/` | Reserved for engine and accounting tests |
 | `tests/unit/` | Focused Python module and CLI tests |
 | `tests/integration/` | Offline provider-to-portfolio pipeline tests |
-| `tests/fixtures/` | Reserved for shared synthetic or redistributable fixtures |
+| `tests/fixtures/` | Shared synthetic accounting inputs and expected ledgers |
 | `configs/` | Reserved for demo and research configurations |
-| `contracts/` | Reserved for versioned Python–C++ file specifications |
+| `contracts/` | Versioned Python–C++ input file specification |
 | `notebooks/` | Reserved for exploration; reusable logic belongs in `src/` |
 | `docs/` | Available API and methodology documentation |
 | `data/` | Local market-data snapshots; ignored by Git |

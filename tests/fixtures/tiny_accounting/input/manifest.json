@@ -1,0 +1,61 @@
+{
+  "assets": [
+    "ASSET_A",
+    "ASSET_B"
+  ],
+  "calendar": "XNYS",
+  "cash_daily_return": 0.0,
+  "configuration_sha256": "311621090f874846620fd9b4600dfe91af631b1c12fac26f95428f6108aebfbf",
+  "cost_bps_per_side": 100.0,
+  "currency": "USD",
+  "estimates_files": [
+    "estimates/2024-01-30.json",
+    "estimates/2024-01-31.json"
+  ],
+  "execution_lag_sessions": 1,
+  "experiment": {
+    "holdout": {
+      "end_session": null,
+      "policy": "Accounting fixture only; no research holdout or investment result.",
+      "start_session": null
+    },
+    "phase": "demonstration",
+    "procedure_frozen": false,
+    "universe_policy": "Two invented assets, no historical selection claim."
+  },
+  "first_evaluation_session": "2024-01-31",
+  "initial_capital": 1000.0,
+  "last_evaluation_session": "2024-02-02",
+  "max_weight": 1.0,
+  "provenance": {
+    "description": "Invented two-asset total returns and manually specified targets; freely redistributable.",
+    "metadata": {
+      "adjustment": "Synthetic total returns; no separate dividends.",
+      "source_hash_recipe": "SHA-256 of run_bundle.py bytes; no engine used."
+    },
+    "source_sha256": {
+      "returns.csv": "06eac052fe4e8c309f601f9999fffc5d0810b7a30f309b29f9473ad301f2433e",
+      "targets.csv": "8138d3d54ae811077d013407e80449c0067a54000b04e4ab65afd490ad190c9a"
+    }
+  },
+  "returns_file": "returns.csv",
+  "run_id": "tiny-accounting-v1",
+  "schema_version": 1,
+  "sha256": {
+    "estimates/2024-01-30.json": "00af90806d8c3f9a326a2b76065dab250633ded28d564e8886a80860a9384922",
+    "estimates/2024-01-31.json": "4b26f0ef5880a72e92c14a6a4349b7394f89257e1d008ed27b95a575ea85640c",
+    "returns.csv": "06eac052fe4e8c309f601f9999fffc5d0810b7a30f309b29f9473ad301f2433e",
+    "targets.csv": "8138d3d54ae811077d013407e80449c0067a54000b04e4ab65afd490ad190c9a"
+  },
+  "signal_rule": "explicit",
+  "software": {
+    "lockfile_sha256": "4d8056cf32a2a24551a0adb583000038e8b70a1fddc86ed4410bc3dd6c48245e",
+    "revision": "514a80096814d25e0ea11d058d1a9aac272701ff",
+    "source_sha256": "f5127051219921b15a603a691fd0f2319e040ca26a8629b7c7379c385bec8778",
+    "working_tree_dirty": true
+  },
+  "strategy": "fixed",
+  "targets_file": "targets.csv",
+  "training_observations": null,
+  "valuation_start_session": "2024-01-30"
+}

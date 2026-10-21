@@ -6,7 +6,7 @@ See [README.md](README.md) for a short introduction and setup instructions.
 
 Explore how stocks move together, construct diversified portfolios, and test whether their estimated risk benefits survive on later, unseen data after trading costs.
 
-**Status:** Yahoo Finance downloads, verified snapshot loading, daily return calculation, training-window correlation/covariance estimation, constrained minimum-variance optimization and calendar-aware rolling target schedules are implemented. Run bundles, reporting and simulation remain planned. The sections below describe the intended system unless explicitly marked as available.
+**Status:** Yahoo Finance downloads, verified snapshot loading, daily return calculation, training-window correlation/covariance estimation, constrained minimum-variance optimization, calendar-aware rolling target schedules and version-1 input bundles are implemented. A tiny accounting fixture has hand-calculated expected ledgers. Reporting and simulation remain planned. The sections below describe the intended system unless explicitly marked as available.
 
 ## Current progress and next task
 
@@ -25,7 +25,7 @@ Verification: all 181 Python tests, Ruff lint/format checks and diff whitespace
 checks pass. C++ checks were not rerun because its sources and build configuration
 did not change. Scheduling was subsequently completed as described below.
 
-Last verified implementation: 2026-10-21, rolling target scheduling, with 213 Python tests passing (32 scheduler cases), Ruff lint/format checks passing, the offline scheduling documentation example executed, and diff whitespace checks passing. The environment was checked with `uv sync --locked`; no dependencies changed. C++ checks were not rerun because its sources and build configuration did not change. Recheck the current code and rerun checks when continuing; this checkpoint is historical evidence, not a guarantee about later changes.
+Last verified implementation: 2026-10-21, version-1 run bundles and the tiny accounting fixture, with 256 Python tests passing (43 bundle cases), Ruff lint/format checks passing and diff whitespace checks passing. The documented offline example produced and reloaded all three strategy bundles over 46 evaluation sessions and four signals each; the committed fixture and hand-calculated ledger identities were checked. Objective-diagnostic validation remains scale-aware even for very small covariance. The environment was checked with `uv sync --locked`; no dependencies changed. C++ checks were not rerun because its sources and build configuration did not change. Recheck the current code and rerun checks when continuing; this checkpoint is historical evidence, not a guarantee about later changes.
 
 | Implemented | Owning code |
 |---|---|
@@ -37,10 +37,13 @@ Last verified implementation: 2026-10-21, rolling target scheduling, with 213 Py
 | Complete-input and labelled-matrix validation, scale-aware symmetry/eigenvalue checks, zero-variance rejection and covariance condition numbers | `src/portfolio_lab/research/statistics.py` |
 | SLSQP minimum variance with scaled objective, explicit gradient, long-only budget/cap constraints, independent output checks and solver/constraint diagnostics | `src/portfolio_lab/research/optimization.py` |
 | Calendar-validated initial/month-end signals, fixed 252-return windows, next-session execution dates and matched Ledoit–Wolf/sample/equal-weight targets with diagnostics | `src/portfolio_lab/research/walk_forward.py` |
+| Version-1 manifest/CSV/diagnostic validation, scheduled strategy export, file/configuration hashes and explicit source/software/universe/holdout records | `src/portfolio_lab/run_bundle.py`, `contracts/run-bundle-v1.md` |
+| Two-asset fixed input bundle and hand-calculated equity, holdings and trades covering delayed entry, drift and self-financing costs | `tests/fixtures/tiny_accounting/` |
 | Offline tests for the CLI, downloads, preparation, hand-calculated statistics and analytic optimizer solutions/failures | `tests/unit/test_cli.py`, `tests/unit/test_data.py`, `tests/unit/test_preparation.py`, `tests/unit/test_statistics.py`, `tests/unit/test_optimization.py`, `tests/integration/test_pipeline.py` |
 | Offline scheduling tests for exact windows, exchange timing, common universe/cap, validation failures and future-data mutation isolation | `tests/unit/test_walk_forward.py` |
+| Offline bundle round trips for all three scheduled strategies, invalid contracts and hand-worked ledger reconciliation | `tests/unit/test_run_bundle.py` |
 
-Usage is documented in [README.md](README.md), [docs/market-data.md](docs/market-data.md), [docs/statistics.md](docs/statistics.md), [docs/optimization.md](docs/optimization.md) and [docs/walk-forward.md](docs/walk-forward.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
+Usage is documented in [README.md](README.md), [docs/market-data.md](docs/market-data.md), [docs/statistics.md](docs/statistics.md), [docs/optimization.md](docs/optimization.md), [docs/walk-forward.md](docs/walk-forward.md) and [docs/run-bundles.md](docs/run-bundles.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
 
 **Completed statistics task:** `estimate_statistics(training_returns)` uses only the supplied chronological return window. Sample covariance uses N−1; Ledoit–Wolf uses scikit-learn's centered N-denominator empirical covariance, with common scaling before shrinkage and restoration to daily units to keep fourth moments representable. `validate_covariance` checks labelled matrices and returns the 2-norm condition number. Symmetry errors and negative eigenvalues are tolerated only up to `1e-10 * max(diagonal variance)`; no matrix repair is performed. Singular sample covariance is accepted as a diagnostic, with infinite or very large finite condition numbers. Tests cover known Pearson/sample results, independently hand-calculated partial shrinkage, preparation integration, return-scale invariance, singular inputs and distinct validation failures.
 
@@ -48,16 +51,18 @@ Usage is documented in [README.md](README.md), [docs/market-data.md](docs/market
 
 **Completed scheduling task:** `generate_target_schedule` accepts daily returns, an exchange calendar, explicit Python-date valuation/evaluation boundaries and a common cap. It validates the whole panel, calendar continuity, boundary sessions and the immediately following first evaluation session. Initial and actual exchange month-end signals use exactly 252 returns through the signal close; an initial month end is deduplicated, and a truncated final month never becomes a false month end. Each `SignalTargets` holds shared signal/execution dates and training start, full statistics, both minimum-variance results and labelled equal weights in the declared asset order. Execution is at the next exchange-session close, including the final evaluation session when applicable; signals that would execute beyond the run are omitted. The first evaluation interval holds cash and new targets first earn the interval after execution. Estimation/solver failures include the signal date and return no partial schedule or fallback. Tests cover independent sample covariance checks, exactly 252/insufficient observations, holiday/month-end timing, matched strategies, run-end limits, validation and unchanged past estimates/weights after mutation of all future returns. The API performs no file I/O, holdings replay, costs or capital resets.
 
-**Next task: versioned run-bundle contracts and a tiny accounting fixture.** Make the section 6 Python–C++ boundary concrete before implementing replay:
+**Completed run-bundle task:** `write_run_bundle` exports one scheduled Ledoit–Wolf, sample or equal-weight strategy, evaluation returns and per-signal diagnostics. `load_run_bundle` also accepts explicit fixed targets for fixtures. Version 1 requires complete ordered calendars and target vectors, independently derived next-session executions, validated covariance/objective/residual diagnostics, exact file hashes, a configuration digest and declared source/software/universe/holdout records. The writer validates before creating files, refuses existing paths and writes the manifest last. It performs no network access, replay, weight repair or implicit target generation. External source hashes identify caller-retained snapshots; they do not authenticate those sources or prove holdout discipline. The normative contract is `contracts/run-bundle-v1.md`. `tests/fixtures/tiny_accounting/` supplies invented returns/targets and rationally derived expected equity, holdings and trades, including initial cash, entry costs, both sides of a rebalance, drift and no terminal liquidation. These are expected ledgers, not engine output or strategy-performance evidence.
 
-1. Define schema-version-1 manifest and CSV contracts under `contracts/`, including required fields, asset order, inclusive evaluation dates, CSV precision, relative paths and validation errors. Reconcile the illustrative section 6 schema with the available schedule API; record signal dates in targets and independently derive/check next-session execution dates.
-2. Add focused Python bundle writing/loading APIs for a selected strategy's targets, evaluation returns and per-signal diagnostics. Record provenance/configuration/software hashes and declared universe/holdout policy. Reject invalid or inconsistent bundles; do not overwrite an existing run or invent missing targets. Keep network access and simulation outside these APIs.
-3. Add a redistributable two-asset fixture and a hand-worked example showing initial cash, next-close execution, subsequent asset returns, holdings drift and self-financing costs. The tiny fixture can use explicit fixed signals; it need not contain 252 training observations because it tests the replay interface rather than estimation.
-4. Add only focused offline round-trip and invalid-contract tests, verify preserved values/order/timing, and update usage documentation and this progress section. Keep new CLI commands and the Python/C++ replay implementations for later tasks.
+**Next task: independent Python reference replay.** Establish accounting correctness before C++ implementation or strategy ranking:
 
-**Next-task completion criteria:** documented versioned contracts, a verified offline bundle round trip and the hand-calculated fixture are available; Python tests and Ruff checks pass; the following task is the independent Python reference replay. Reuse installed dependencies unless a concrete need is demonstrated.
+1. Add a deliberately simple, tests-only Python oracle that consumes validated bundle inputs. Apply old holdings' returns before next-close target execution, carry drift, keep initial capital as a separate valuation, and avoid terminal liquidation. Do not add a production Python substitute for C++.
+2. Solve the self-financing scalar fee equation with a bracketed method and explicit scale-aware tolerances. Return daily equity, holdings and trade ledgers; reject insolvency, nonfinite state or material reconciliation failures. Costs apply to deployment and purchases plus sales.
+3. Compare every ledger field with the committed tiny fixture's hand calculations. Add focused zero-return/no-trade, zero-cost, one-asset delayed entry, drift, no-fee rebalance-to-current-weights and future-return equity isolation cases. Preserve the section 7 event order and test useful accounting invariants.
+4. Document the reference API and verified tolerances, and update this checkpoint. Keep C++ replay, production orchestration/CLI and reporting for subsequent tasks. The following implementation is the first C++ vertical slice with full ledger parity against the reference.
 
-**Remaining work and blockers:** no known blocker for run-bundle contracts. The low-level statistics and optimizer APIs remain caller-controlled; the new scheduler enforces 252-return windows and calendar completeness. Plotting, versioned run bundles, Python reference replay, C++ accounting and new CLI commands remain unimplemented. Continuous evaluation/accounting and future-return equity isolation have not yet been tested because replay does not exist. Section 5 defines the methods, and section 12 lists broader test requirements. No investment-performance claim has been evaluated.
+**Next-task completion criteria:** independent reference equity, holdings, trades and costs agree with the hand-calculated fixture within `1e-8 + 1e-10 * max(abs(a), abs(b))`; targeted timing/accounting invariants pass; Python tests and Ruff checks pass; the following task is C++ replay with ledger parity. Reuse installed dependencies unless a concrete need is demonstrated.
+
+**Remaining work and blockers:** no known blocker for reference replay. The low-level statistics and optimizer APIs remain caller-controlled; the scheduler enforces 252-return windows and calendar completeness. Plotting, Python reference replay, C++ accounting/output parsing and new CLI commands remain unimplemented. Continuous evaluation/accounting and future-return equity isolation have not yet been tested because replay does not exist. Section 5 defines the methods, and section 12 lists broader test requirements. No investment-performance claim has been evaluated.
 
 **Accepted development scope:** Yahoo Finance, a declared fixed universe, one calendar/currency, and survivorship/selection bias accepted and labelled. Keep downloaded data out of Git. Permanent asset IDs, point-in-time membership and delisting treatment are still future work.
 
@@ -234,7 +239,7 @@ This avoids requiring an expected-return forecast in the MVP. It can still conce
 
 The Python optimization API implements SciPy's constrained minimizer with `method="SLSQP"`, explicit bounds, and the budget equality. SLSQP supports these constraint types; see the [official SciPy minimize documentation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.minimize.html). It supplies the analytic gradient and scales the covariance by its largest diagonal variance to avoid stopping on tiny daily variance values. See [docs/optimization.md](docs/optimization.md) for the available API, singular-input policy and numerical tolerances.
 
-The API returns solver status, recomputed objective value, iteration count and constraint residuals; saving these with input hashes remains run-bundle work. Returned weights are validated independently of the solver's success flag: absolute budget residual at most `1e-8`, bounds violated by no more than `1e-8`. Weights are never clipped or renormalized into a different solution.
+The API returns solver status, recomputed objective value, iteration count and constraint residuals; the run-bundle writer saves these with selected covariance estimates and input hashes. Returned weights are validated independently of the solver's success flag: absolute budget residual at most `1e-8`, bounds violated by no more than `1e-8`. Weights are never clipped or renormalized into a different solution.
 
 An infeasible configuration or failed solve stops the run with its date and diagnostic. No implicit fallback to yesterday's weights. A future fallback policy must be specified, logged, and tested as part of the strategy.
 
@@ -283,29 +288,20 @@ runs/<run_id>/
   report/                # Written by Python after reconciliation
 ```
 
-`manifest.json` — illustrative schema version 1:
+The input portion is implemented in Python. `results/` and `report/` remain planned.
+The normative [version-1 contract](contracts/run-bundle-v1.md) defines every
+required manifest, CSV and diagnostic field and its validation. The complete
+[tiny fixture manifest](tests/fixtures/tiny_accounting/input/manifest.json) is an
+executable example with explicit fixed targets and a feasible two-asset cap.
 
-```json
-{
-  "schema_version": 1,
-  "run_id": "demo-001",
-  "assets": ["ASSET_A", "ASSET_B"],
-  "currency": "USD",
-  "calendar": "XNYS",
-  "valuation_start_session": "2024-01-30",
-  "first_evaluation_session": "2024-01-31",
-  "last_evaluation_session": "2024-02-02",
-  "initial_capital": 100000.0,
-  "execution_lag_sessions": 1,
-  "cost_bps_per_side": 10.0,
-  "cash_daily_return": 0.0,
-  "max_weight": 1.0,
-  "returns_file": "returns.csv",
-  "targets_file": "targets.csv"
-}
-```
-
-The small two-asset example deliberately uses a feasible 100% cap. Production runs additionally record data/config hashes, software revision, dependency lockfile hash, compiler/build details, source metadata, model parameters, and holdout boundaries. Relative paths resolve against the manifest's directory, not the caller's working directory.
+The manifest records valuation/inclusive evaluation boundaries, ordered assets,
+calendar/currency, capital, one-session execution lag, per-side costs, zero cash
+return, cap, strategy/training/signal rules, file paths and hashes. Source snapshot
+identity/metadata, configuration hash, software revision/source/lockfile hashes
+and universe/holdout policy are required. Compiler/build details belong to future
+engine results. Relative paths resolve against the manifest directory, not the
+caller's working directory. The writer validates before writing, refuses existing
+paths and writes the manifest last; incomplete runs cannot be loaded.
 
 `returns.csv` — wide panel; row `d` contains the return from the preceding session's close to close `d`:
 
@@ -328,7 +324,7 @@ The engine derives execution dates using the ordered validated session calendar,
 
 Use an explicit CSV dialect: header required, comma delimiter, decimal point, no thousands separators, ISO `YYYY-MM-DD` dates, and standard CSV quoting. Use locale-independent parsing and round-trip double serialization, such as 17 significant digits. Asset IDs must be unique and match the manifest's column order exactly.
 
-### Output contract
+### Output contract (planned)
 
 | File | Required fields |
 |---|---|
@@ -460,8 +456,8 @@ Primary evaluation: final-holdout annualized volatility relative to the monthly 
 
 ## 10. Repository structure
 
-The current layout is below. Reserved folders contain guidance README files;
-future modules, configurations, contracts and fixtures have not been created.
+The current layout is below. Folders marked reserved contain guidance README
+files; future replay/reporting modules and configurations have not been created.
 
 ```text
 corr-aware-portfolio-optimizer/
@@ -473,10 +469,11 @@ corr-aware-portfolio-optimizer/
 ├── CMakeLists.txt
 ├── .gitignore
 ├── configs/                   # Reserved: demo and research configurations
-├── contracts/                 # Reserved: manifest schema and CSV specification
+├── contracts/                 # Version-1 manifest/CSV/diagnostic specification
 ├── src/portfolio_lab/
 │   ├── __init__.py
 │   ├── cli.py
+│   ├── run_bundle.py          # Versioned input writing/loading and validation
 │   ├── commands/
 │   │   ├── __init__.py
 │   │   └── download.py
@@ -498,7 +495,7 @@ corr-aware-portfolio-optimizer/
 ├── tests/
 │   ├── unit/                  # Focused module and CLI tests
 │   ├── integration/           # Provider-to-portfolio pipeline tests
-│   └── fixtures/              # Reserved: shared offline test inputs
+│   └── fixtures/              # Tiny accounting inputs and expected ledgers
 ├── notebooks/                 # Reserved: exploration, not production logic
 ├── data/                      # Local snapshots; ignored by Git
 ├── runs/                      # Generated run bundles; ignored by Git
@@ -506,7 +503,8 @@ corr-aware-portfolio-optimizer/
     ├── market-data.md
     ├── statistics.md
     ├── optimization.md
-    └── walk-forward.md
+    ├── walk-forward.md
+    └── run-bundles.md
 ```
 
 Git does not retain the ignored `data/` and `runs/` directories; create them locally
@@ -514,9 +512,9 @@ when needed. Import Python APIs from their owning `data` or `research` module;
 CLI entry points are unchanged. Pytest discovers both test groups under `tests/`
 without additional configuration.
 
-Planned additions include run-bundle APIs, `engine_client.py`, `metrics.py`,
+Planned additions include `engine_client.py`, `metrics.py`,
 `reporting.py`, a Python reference simulator, engine/cost headers and sources,
-manifest and CSV contracts, demo/research configurations, and methodology and
+engine output contracts, demo/research configurations, and methodology and
 experiment-log documents. Add these with their implementing task rather than
 creating empty source files now.
 

@@ -86,7 +86,8 @@ Invalid inputs and infeasible caps raise `ValueError`. Failed solves or rejected
 solver output raise `OptimizationError` (a `RuntimeError`) with solver status,
 iteration count and message. There is no fallback portfolio. The
 [rolling scheduler](walk-forward.md) attaches the signal date and stops on failure.
-Input hashes will belong to the planned run-bundle writer.
+The [run-bundle writer](run-bundles.md) saves a selected strategy's diagnostics,
+covariance and input hashes.
 
 ## Verification and limits
 
@@ -106,6 +107,7 @@ independently recomputed. All tests use offline deterministic inputs.
 
 This API implements only one-window optimization. Calendar-aware rolling windows,
 equal-weight targets and execution dates are available through the separate
-rolling scheduler. Holdings, costs, run bundles and out-of-sample performance
-evaluation remain planned. These optimizer checks make no claim about investment
+rolling scheduler, and versioned run inputs can be saved with the bundle API.
+Holdings, costs and out-of-sample performance evaluation remain planned.
+These optimizer checks make no claim about investment
 performance.
