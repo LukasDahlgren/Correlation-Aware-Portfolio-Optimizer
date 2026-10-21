@@ -12,3 +12,7 @@ verifies the complete ledgers. See [usage](../docs/cpp-replay.md).
 [historical-eligibility-v1.md](historical-eligibility-v1.md) defines the implemented
 stable-ID, known-at/effective event model and held-position safety policy. Real
 historical sources and terminal accounting remain unsupported gates.
+
+Frozen procedure/claim fields and usage are documented in
+[the frozen-evaluation guide](../docs/frozen-evaluation.md); selection export
+continues to use fixed replay-v1 targets with separately retained research audits.

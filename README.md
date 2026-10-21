@@ -24,9 +24,10 @@ synthetic demonstration and a frozen 30-stock market pilot are verified. The mar
 pilot uses a current directory and 2023 training history, with accepted
 survivorship/selection bias. Phase 3 now compares the fixed pilot’s three
 baselines over 2024 at zero and 10 bps per side using the Python accounting
-reference. Historical eligibility event mechanics are verified on synthetic data. Real
-historical sources and terminal accounting remain pending. Training-only subset
-selection and monthly native integration are now verified on synthetic panels. See [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md)
+reference. Historical eligibility mechanics, bounded subset selection and frozen
+evaluation safeguards are now verified on synthetic inputs. Real historical
+source coverage, terminal-outcome accounting and final reserved-data evaluation
+remain pending. See [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md)
 and [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ## Getting started
@@ -103,18 +104,30 @@ concentration than equal weighting in this biased development year. These are
 exploratory reference results. The C++ replay implementation is now independently
 verified on offline fixtures; this change does not rerun or tune market results.
 
-## Historical eligibility and stock-set selection
+## Historical eligibility, stock sets and evaluation safeguards
 
-[Historical eligibility](docs/historical-eligibility.md) now provides stable IDs,
-as-of listing/membership/symbol/tradability evidence and held-position guards.
-Real historical source coverage and terminal accounting remain explicit gates;
-no reserved 2025 observations were used.
+The implementation foundations can now be tested together on synthetic data:
 
-[Stock selection](docs/stock-selection.md) now supports explicit K/search budgets,
-deterministic training-only correlation selection and selected-only minimum
-variance. [Monthly schedules](docs/selection-schedules.md) retain complete audited
-weight vectors and replay changing sets through C++ without altering replay v1.
-No subset size or method was tuned on market outcomes.
+- [Historical eligibility](docs/historical-eligibility.md): stable IDs, as-of
+  membership/listing/symbol/tradability evidence and held-position safety guards.
+- [Stock-set selection](docs/stock-selection.md) and
+  [monthly schedules](docs/selection-schedules.md): explicit K/budget, deterministic
+  training-only correlation selection, selected-only minimum variance and complete
+  zero-expanded targets replayed through C++.
+- [Frozen evaluation](docs/frozen-evaluation.md): retained procedure/code hashes,
+  declared metrics/settings, disjoint development bounds and a single whole-period
+  holdout claim. No actual reserved 2025 observations were opened.
+
+```bash
+uv run pytest tests/unit/test_eligibility.py tests/unit/test_selection.py \
+  tests/integration/test_selection_schedule.py \
+  tests/integration/test_frozen_evaluation.py
+```
+
+Real historical source coverage and terminal accounting remain explicit gates.
+Version 1 still requires complete fixed panels and returns greater than -100%;
+these guards reject unsupported cases rather than fabricating returns or exits.
+The frozen real 30-security pilot and its prior results remain unchanged.
 
 ## Download market data
 

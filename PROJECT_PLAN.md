@@ -10,7 +10,22 @@ Explore how stocks move together, construct diversified portfolios, and test whe
 
 ## Current progress and next task
 
-**Training-only stock-set selection and native integration (2026-10-21):**
+**Parallel universe-expansion foundations (2026-10-21):** implemented historical
+eligibility mechanics, stock-set selection and frozen-evaluation safeguards as
+independent workstreams, then tested them together through native C++ replay.
+This follows the user's implementation-first scope; it does not tune or evaluate
+the real pilot or open the reserved 2025 observations.
+
+`research/eligibility.py` defines stable security IDs and source-referenced events
+with separate effective/known-at sessions. As-of audits exclude unknown state,
+apply only decision-known announcements through execution, and retain reasons.
+Held-position guards block missing/invalid returns, unsupported exits/delistings
+and unavailable trading. Symbol changes keep the same security ID. Membership
+removal permits a normal later sale; it never deletes an existing holding.
+Conflicting effective assertions fail. Phase 4's **real historical source and
+terminal-accounting gate remains incomplete**: synthetic evidence is not a
+point-in-time vendor dataset, and no real source has been selected/acquired.
+
 `research/selection.py` implements the explicitly declared engineering method
 `greedy_mean_absolute_pearson_v1`: seed the lowest mean absolute peer correlation,
 then greedily minimize mean absolute correlation to the chosen set. Exact ties
@@ -32,28 +47,26 @@ outside the native snapshot. Complete fixed panels and returns greater than -1
 remain required; ragged IPO history and terminal settlements are not filled or
 silently translated into version 1.
 
-Verification: 29 selector tests and 12 integration tests pass, including
-zero/10bps native ledger parity and held-exit safety. The 12 integration tests
-also pass using the sanitizer engine. Ruff and diff checks pass. No real pilot,
-performance settings or reserved observations changed. See
-[stock selection](docs/stock-selection.md) and
-[selection schedules](docs/selection-schedules.md).
+`research/evaluation.py` freezes explicit asset order, method/K/budget, cap,
+capital/costs, training count, primary metrics, data origin and disjoint phase
+boundaries with copied code/config/development artifacts and checksums. It rejects
+live artifact drift, development overlap, missing claims before full observation
+loading, partial final periods and procedure/identity changes. An atomic directory
+permits one whole-period holdout claim per frozen procedure; failed/interrupted
+claims remain consumed. These are workflow safeguards, not proof against human
+inspection. Actual final evaluation remains deferred until development, data
+support and procedure freezing are complete.
 
-**Historical eligibility groundwork (2026-10-21):**
-`research/eligibility.py` defines stable security IDs and source-referenced events
-with separate effective/known-at sessions. As-of audits exclude unknown state,
-apply only decision-known announcements through execution, and retain reasons.
-Held-position guards block missing/invalid returns, unsupported exits/delistings
-and unavailable trading. Symbol changes keep the same security ID. Membership
-removal permits a normal later sale; it never deletes an existing holding.
-Conflicting effective assertions fail. Phase 4's **real historical source and
-terminal-accounting gate remains incomplete**: synthetic evidence is not a
-point-in-time vendor dataset, and no real source has been selected/acquired.
-
-Verification: 30 focused offline tests pass; Ruff and diff checks pass.
-No real historical source or reserved observations were acquired. See
-[the eligibility guide](docs/historical-eligibility.md) and
-[the evidence contract](contracts/historical-eligibility-v1.md).
+Verification: all 643 Python tests pass (91 new), including changing A/B to B/C
+through zero/10bps native replay, full independent ledger parity, future-data
+mutation, retained-source tampering, held exits, code/settings drift and concurrent
+claims. The 32 new integration tests also pass using the Address/UndefinedBehavior
+Sanitizer engine. Ruff lint/format and diff checks pass. No dependencies, C++
+code, existing market runs or holdout observations changed. See
+[historical eligibility](docs/historical-eligibility.md),
+[stock selection](docs/stock-selection.md),
+[selection schedules](docs/selection-schedules.md) and
+[frozen evaluation](docs/frozen-evaluation.md).
 
 **Completed C++ replay vertical slice (2026-10-21):** the C++17 numerical library
 now applies returns to existing exposures, executes targets at the next validated
@@ -235,6 +248,7 @@ historical evidence, not a guarantee about later changes.
 | Public-source acquisition, source replay and offline 30-stock pilot demonstration and frozen-membership evaluation validation | `src/portfolio_lab/data/market_pilot.py`, `examples/prepare_market_pilot.py`, `examples/prepare_pilot_demo.py`, `tests/unit/test_market_pilot.py` |
 | Exploratory fixed-pilot six-run baseline comparison and descriptive metrics | `examples/run_pilot_baselines.py`, `src/portfolio_lab/research/comparison.py`, `configs/pilot-baselines-2024.json` |
 | Native replay, versioned status/ledgers, Python invocation and accounting reconciliation | `cpp/src/replay.cpp`, `cpp/src/replay_io.cpp`, `src/portfolio_lab/replay.py`, `tests/integration/test_cpp_replay.py` |
+| As-of eligibility events, deterministic stock sets, audited monthly selection and frozen-evaluation guards | `src/portfolio_lab/research/eligibility.py`, `selection.py`, `selection_schedule.py`, `evaluation.py` |
 | Current Nasdaq/other-exchange directory discovery, deterministic raw/normalized snapshots and independent hash/reparse validation | `src/portfolio_lab/data/discovery.py`, `tests/unit/test_discovery.py` |
 | Yahoo daily downloads, calendar/currency validation and snapshots with provenance/checksums | `src/portfolio_lab/data/yahoo.py` |
 | Shared exchange-session ranges for downloads and preparation | `src/portfolio_lab/data/calendar.py` |
@@ -281,21 +295,20 @@ See `docs/reference-replay.md` for the API, numerical limitations and evidence.
 [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md) defines the staged work.
 Phases 1–3 are complete: directory discovery, a frozen real 30-security pilot,
 and matched broader development baselines are verified above. The existing
-Python reference supports exploratory runs; C++ replay is now implemented and verified on offline fixtures. Historical eligibility and subset selection mechanics are verified on synthetic
-inputs; real historical evidence and frozen evaluation safeguards remain pending.
+Python reference supports exploratory runs; C++ replay is now implemented and verified on offline fixtures. Historical eligibility/selection mechanics are implemented on synthetic inputs;
+real historical evidence and final evaluation remain separate gates.
 
 **Implementation priority (user clarification, 2026-10-21):** build the reusable
 backtesting/testing foundation before performance tuning. Keep the frozen 30
 securities, existing AAPL/MSFT artifacts and reserved 2025 holdout unchanged.
 
-**Next concrete task: reusable offline experiment orchestration through C++.**
-Compose existing schedule/bundle APIs with the new native replay boundary for
-matched strategy/cost configurations. Save configuration/run inventories,
-validated results and descriptive summaries, and exercise the entire path on
-synthetic fixtures. Keep the historical Phase 3 reference experiment immutable;
-production orchestration must use validated C++ outputs and keep the independent
-Python replay in tests. Compose the new eligibility/selection APIs without tuning caps or inspecting
-holdout performance. Frozen-evaluation safeguards remain the next separate task.
+**Next concrete task: one offline experiment command with mandatory research guards.**
+Compose the new evidence/selection/freeze APIs with bundle export and native replay
+so procedure/data-access gating, retained selection-source validation and entering-
+holdings safety cannot be accidentally skipped by a normal run. Save declared
+configuration/run inventories and summaries of validated outputs, and first test
+the complete command on synthetic fixtures. Keep the historical Phase 3 reference
+experiment immutable; no real cap/subset tuning or holdout evaluation is needed.
 
 **Separate research gate: Phase 4 historical-source feasibility.**
 As-of membership, permanent identities/symbol changes, listings/suspensions,
@@ -323,14 +336,16 @@ on subsequent sessions after costs. Compare against equal weighting and
 minimum variance over the full candidate universe on matched dates; low training
 correlation alone is not an out-of-sample success criterion. Record all searches,
 avoid choosing sets using future outcomes, and keep final holdout data separate.
-A deterministic training-only subset selector is now synthetically verified;
+A deterministic subset selector is now implemented and synthetically verified;
 a broadly validated investment strategy is not established.
 The fixed broader universe and development protocol are verified above;
-historical universe rules and subset procedures remain to be specified; do not freeze a strategy from the two-stock diagnostics.
+real historical source/terminal-outcome support and any new subset procedures
+remain to be established; do not freeze a strategy from the two-stock diagnostics.
 
 **Remaining work and blockers:** the market pilot is frozen and source-replay
 verified, and the Phase 3 broader baseline comparison is complete. Historical
-source evidence is the next gate for retrospective eligibility. Current directory data cannot support historical
+source evidence and terminal accounting remain the gates for real retrospective
+eligibility; the mechanics and synthetic selection/freeze integration are implemented. Current directory data cannot support historical
 membership or delisting claims; broader data usage rights need separate review.
 There is no known blocker for the offline orchestration groundwork.
 The reference's continuous accounting and future-return isolation are verified

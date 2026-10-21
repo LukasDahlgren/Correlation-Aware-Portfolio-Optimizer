@@ -6,8 +6,8 @@ Status: Phases 1–3 are complete and verified on 2026-10-21.
 A real 30-stock pilot is frozen for 2023-12-29, with retained classification,
 mapping/activity evidence and raw-source replay. It accepts current-list bias.
 Matched 2024 broader baselines are verified with the Python reference; historical
-source and terminal accounting remain pending. Historical event and subset
-selection mechanics are now implemented on synthetic inputs.
+source/terminal-outcome support remains pending. Historical event mechanics,
+bounded stock-set selection and freeze safeguards are implemented on synthetic data.
 C++ replay and Python output validation are now implemented and verified on
 offline fixtures; the Phase 3 market comparison remains its recorded reference run. See
 [docs/market-discovery.md](docs/market-discovery.md) and
@@ -46,10 +46,10 @@ reference replay. Reference ledgers match the hand-calculated fixture. Phase 1
 adds validated Nasdaq Trader directory snapshots. Phase 2 adds classification,
 training-only eligibility/ranking, frozen pilot snapshots and evaluation-data
 audits. Phase 3 adds matched 2024 baseline comparisons and full reference ledgers.
-The previous native checkpoint had 552 passing tests; 71 additional eligibility
-and selection tests are verified, including native replay parity. Real pilot inputs, selection replay
-and exploratory baseline accounting are verified; correlation-based stock-set
-selection remains untested.
+The latest checkpoint is 643 passing tests, including eligibility, selection,
+freeze safeguards and native replay parity. Real pilot inputs, selection replay
+and exploratory baseline accounting are verified; market performance of
+correlation-based stock-set selection remains untested.
 
 The Yahoo price downloader takes a supplied symbol list. It does not itself classify
 ordinary shares, screen liquidity or reconstruct historical membership. The new
@@ -289,7 +289,7 @@ The complete-panel v1 limit remains; real historical eligibility requires Phase 
 See [stock selection](docs/stock-selection.md) and
 [selection schedules](docs/selection-schedules.md).
 
-## Phase 6: frozen evaluation and C++ parity
+## Phase 6: frozen evaluation and C++ parity — safeguards/parity verified; actual final evaluation deferred
 
 Develop on earlier data, then freeze universe rules, selection, weights, costs,
 code and metrics before a final holdout run. The existing reserved 2025 data
@@ -307,6 +307,15 @@ rerun the market comparison. Reusable C++ experiment orchestration remains next
 under the user's implementation-first priority. Historical-source feasibility
 and subset research remain separate gates.
 
+Frozen-procedure groundwork is also implemented: explicit settings/metrics and
+code/config/development artifacts are snapshotted and checked for drift; one
+atomic whole-period claim gates final observation loading; partial periods and
+configuration changes fail. The complete synthetic pipeline covers eligibility,
+selection, freeze checks, native accounting and entering-held-asset guards.
+No real 2025 claim was created or reserved observations accessed. Actual final
+evaluation must wait for supported data, completed development and a frozen
+procedure. See [docs/frozen-evaluation.md](docs/frozen-evaluation.md).
+
 ## Completion checks and open decisions
 
 - Phases 1–3 discovery, frozen real pilot and broader baselines are verified.
@@ -314,7 +323,8 @@ and subset research remain separate gates.
   declared and retained; unknown coverage and current-list bias remain explicit.
 - Phase 3 protocol and 2024 panel are complete; reserved 2025 remains unused.
 - Establish Phase 4 historical-source feasibility before retrospective eligibility.
-- Keep baselines fixed before choosing a subset algorithm or tuning caps.
+- Keep baselines fixed; the first subset method is declared and synthetically
+  verified, with no cap/K/market-outcome tuning or real holdout opening.
 - Update `PROJECT_PLAN.md`, usage docs and verification evidence at each stage.
   Follow the repository's offline-test, no-silent-repair and accounting rules.
 
