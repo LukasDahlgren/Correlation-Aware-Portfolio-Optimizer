@@ -1,0 +1,60 @@
+{
+  "accounting": "tests.reference_replay; initial cash; zero cash return; delayed execution; self-financing costs; drift; no terminal liquidation",
+  "acquisition": {
+    "automatic_retries": 0,
+    "failure_policy": "retain all failures and fail entire experiment; no replacement securities",
+    "interval_seconds": 0.25,
+    "max_requests": 30,
+    "provider": "Yahoo raw chart",
+    "timeout_seconds": 30
+  },
+  "calendar": "XNYS",
+  "cost_bps_per_side": [
+    0.0,
+    10.0
+  ],
+  "currency": "USD",
+  "data_policy": "Acquire a consistent full training/evaluation adjusted-close panel; record provider revisions without reselection; no fill or substitutions; no separate dividend cashflows",
+  "end_exclusive": "2025-01-01",
+  "first_evaluation_session": "2024-01-02",
+  "holdout": {
+    "end_session": "2025-12-31",
+    "policy": "Reserved; no 2025 daily observations acquired or evaluated in this experiment",
+    "start_session": "2025-01-02"
+  },
+  "initial_capital": 100000.0,
+  "last_evaluation_session": "2024-12-31",
+  "limitations": "Exploratory development comparison using tests-only reference; no production C++ result or investment efficacy claim; no tuning caps/subsets/universe from results",
+  "max_weight": 1.0,
+  "metric_conventions": {
+    "annualization_sessions": 252,
+    "concentration": "end-of-session security weights, plus explicit cash; issuer concentration separately groups GOOG/GOOGL",
+    "drawdown": "minimum equity/running maximum minus one including initial capital",
+    "turnover": "sum gross traded notional/pre-trade equity; purchases plus sales, no halving, includes entry",
+    "volatility": "sample daily net-return standard deviation times sqrt(252)"
+  },
+  "primary_metrics": [
+    "annualized_volatility",
+    "max_drawdown"
+  ],
+  "rebalance": "initial decision plus exchange month-end signals; next-session close execution",
+  "schema_version": 1,
+  "secondary_metrics": [
+    "net_growth",
+    "annualized_growth",
+    "fees",
+    "gross_turnover",
+    "max_realized_weight",
+    "mean_hhi",
+    "min_effective_assets"
+  ],
+  "strategies": [
+    "equal_weight",
+    "ledoit_wolf",
+    "sample"
+  ],
+  "training_returns": 252,
+  "training_start": "2022-12-28",
+  "universe_policy": "Fixed 30 securities / 29 companies from current directory; survivorship/selection bias accepted; not historical membership evidence",
+  "valuation_session": "2023-12-29"
+}

@@ -2,10 +2,11 @@
 
 Date: 2026-10-21
 
-Status: Phase 1 discovery and Phase 2 are complete and verified on 2026-10-21.
+Status: Phases 1–3 are complete and verified on 2026-10-21.
 A real 30-stock pilot is frozen for 2023-12-29, with retained classification,
 mapping/activity evidence and raw-source replay. It accepts current-list bias.
-Broader baselines, historical eligibility and stock-set selection remain planned.
+Matched 2024 broader baselines are verified with the Python reference; historical
+eligibility and stock-set selection remain planned.
 C++ remains the intended production simulation engine. See
 [docs/market-discovery.md](docs/market-discovery.md) and
 [docs/pilot-selection.md](docs/pilot-selection.md) for contracts and limitations.
@@ -42,9 +43,10 @@ validated adjusted returns, sample/Ledoit–Wolf covariance, minimum variance,
 reference replay. Reference ledgers match the hand-calculated fixture. Phase 1
 adds validated Nasdaq Trader directory snapshots. Phase 2 adds classification,
 training-only eligibility/ranking, frozen pilot snapshots and evaluation-data
-audits. The latest checkpoint is 500 passing tests, including 24 source-adapter
-cases. Real pilot inputs and selection replay are verified; performance and
-correlation-based stock-set selection remain untested.
+audits. Phase 3 adds matched 2024 baseline comparisons and full reference ledgers.
+The latest checkpoint is 511 passing tests. Real pilot inputs, selection replay
+and exploratory baseline accounting are verified; correlation-based stock-set
+selection remains untested.
 
 The Yahoo price downloader takes a supplied symbol list. It does not itself classify
 ordinary shares, screen liquidity or reconstruct historical membership. The new
@@ -176,7 +178,7 @@ reserved 2025 daily observations were used. See
 [the acquisition guide](docs/market-pilot-acquisition.md) for actual counts,
 local artifact paths, source evidence and reproducible commands.
 
-## Phase 3: broader fixed-universe baselines
+## Phase 3: broader fixed-universe baselines — complete
 
 Declare a fresh experiment protocol before inspecting results: source identity,
 dates, universe policy, eligibility/ranking rules, settings, primary metrics and
@@ -206,6 +208,17 @@ Completion: reproducible matched-date comparisons and verified accounting, with
 limitations stated. A successful investment result is not an exit criterion.
 The reference remains a tests-only oracle; experiment scripts may invoke it
 without turning it into the production Python simulation architecture.
+
+Implemented checkpoint: a predeclared 2024 experiment over the frozen 30 securities
+completed all six strategy/cost combinations across 252 sessions and 12 signals.
+At 10 bps/side, equal weight / Ledoit–Wolf / sample had net growth of 37.85% /
+18.11% / 17.00%, annualized volatility of 16.76% / 8.99% / 8.92%, and drawdowns
+of -12.26% / -5.54% / -4.88%. Minimum-variance weights were more concentrated.
+Raw-source, target and full-ledger/metric replay are verified. These results
+remain a current-list-biased development observation, not a strategy-success
+claim. No cap/subset tuning or reserved 2025 daily observations were used.
+See [docs/pilot-baselines.md](docs/pilot-baselines.md) for protocol, metrics,
+provenance, limitations and reproducible stages. Production C++ parity is pending.
 
 ## Phase 4: historical eligibility and data-contract requirements
 
@@ -269,11 +282,12 @@ changes in separate reviewable tasks.
 
 ## Completion checks and open decisions
 
-- Phase 1 discovery and Phase 2's real 30-stock pilot are complete and verified.
+- Phases 1–3 discovery, frozen real pilot and broader baselines are verified.
 - Classification/activity conventions, dates, ranking and bounded requests were
   declared and retained; unknown coverage and current-list bias remain explicit.
-- Declare the fresh Phase 3 evaluation/holdout protocol before later acquisition.
-- Establish broader baselines before choosing a subset algorithm or tuning caps.
+- Phase 3 protocol and 2024 panel are complete; reserved 2025 remains unused.
+- Establish Phase 4 historical-source feasibility before retrospective eligibility.
+- Keep baselines fixed before choosing a subset algorithm or tuning caps.
 - Update `PROJECT_PLAN.md`, usage docs and verification evidence at each stage.
   Follow the repository's offline-test, no-silent-repair and accounting rules.
 

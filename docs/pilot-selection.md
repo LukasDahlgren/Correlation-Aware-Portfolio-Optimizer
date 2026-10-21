@@ -212,3 +212,8 @@ that directory/classification acquisition preceded a retrospective decision.
 Those timestamps remain visible in the saved inputs. Training-only calculations
 do not make that universe point-in-time. Historical claims, listing/exit handling
 and terminal returns remain Phase 4 work; the reserved 2025 data is unchanged.
+
+
+The separate [Phase 3 experiment](pilot-baselines.md) now applies this evaluation
+audit to the frozen 30 securities and their complete 2024 panel before any
+scheduled replay. It preserves the Phase 2 snapshot and reserved 2025 holdout.

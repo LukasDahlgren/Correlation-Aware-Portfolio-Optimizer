@@ -139,5 +139,7 @@ an interrupted write makes the directory incomplete.
 
 The [independent Python reference replay](reference-replay.md) now matches the
 hand-worked fixture and verifies timing/accounting invariants. C++ replay with
-full ledger parity is the next implementation. Actual strategy comparisons
-require verified production accounting and subsequent out-of-sample evaluation.
+full ledger parity remains the production implementation goal. The exploratory
+[fixed-pilot comparison](pilot-baselines.md) now exports six matched bundles and
+replays them through the tests-only reference. It retains full ledgers and source
+provenance, with current-directory bias and no production-performance claim.

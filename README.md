@@ -21,8 +21,9 @@ The C++ CLI supports help and version output; C++ simulation is not implemented 
 Expansion Phases 1 and 2 are complete: discovery/screening APIs, an offline
 synthetic demonstration and a frozen 30-stock market pilot are verified. The market
 pilot uses a current directory and 2023 training history, with accepted
-survivorship/selection bias. Broader portfolio baselines and subset selection
-remain planned. See [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md)
+survivorship/selection bias. Phase 3 now compares the fixed pilot’s three
+baselines over 2024 at zero and 10 bps per side using the Python accounting
+reference. Historical eligibility and subset selection remain planned. See [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md)
 and [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ## Getting started
@@ -76,10 +77,27 @@ The synthetic example makes no investment claim. A separate staged market
 acquisition adapter verifies classification, provider identities and compatible
 Yahoo Close/Volume units. See [market pilot acquisition](docs/market-pilot-acquisition.md)
 for the verified 2023-12-29 pilot, source limitations and reproduction commands.
-Evaluation and reserved 2025 daily observations were not requested.
+Phase 2 did not request evaluation data; Phase 3 subsequently acquired 2024
+under a separate protocol. Reserved 2025 daily observations remain unused.
 Phase 3 development keeps the same frozen 30 securities (29 companies, including
 both Alphabet share classes). Larger universes will be separate experiments;
 30 has not been established as an optimal portfolio size.
+
+## Compare the frozen pilot baselines
+
+The staged experiment declares a protocol before acquisition, compares equal
+weighting and Ledoit–Wolf/sample minimum variance, and verifies complete ledgers:
+
+```bash
+uv run python -m examples.run_pilot_baselines --help
+```
+
+See [docs/pilot-baselines.md](docs/pilot-baselines.md) for all four stages,
+the verified 2024 comparison, metric definitions and limitations. The same 30
+securities run over 252 evaluation sessions and 12 signals with no subset/cap
+search. Minimum variance had lower realized risk, lower growth and greater
+concentration than equal weighting in this biased development year. These are
+exploratory reference results; production C++ replay remains planned.
 
 ## Download market data
 
@@ -210,7 +228,7 @@ hand-calculated expected costs, holdings and trades. The independent Python
 reference replay verifies these ledgers, delayed execution, drift and
 self-financing costs. See [docs/reference-replay.md](docs/reference-replay.md)
 for the tests-only API and numerical policy. C++ simulation remains planned;
-no strategy performance has been evaluated.
+broader development comparisons use this reference as documented above.
 
 ## Development checks
 

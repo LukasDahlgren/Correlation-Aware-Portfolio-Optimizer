@@ -101,5 +101,13 @@ synthetic assets.
 
 The next implementation is C++ replay, compared against every ledger field from
 this reference and the independent hand calculations. Production result files,
-status validation, reporting and investment-performance evaluation remain future
-work. These accounting tests do not establish a successful investment strategy.
+status validation and production reporting remain future work. These accounting tests do not establish a successful investment strategy.
+
+
+## Broader development experiment
+
+Phase 3's [fixed-pilot baseline comparison](pilot-baselines.md) now uses this
+oracle explicitly from an experiment script, preserving its tests-only status.
+Six matched 2024 runs over 30 securities retain and reproduce every ledger field,
+with source/configuration/code hashes. The result is exploratory evidence with
+current-directory bias; production C++ replay and output validation remain pending.

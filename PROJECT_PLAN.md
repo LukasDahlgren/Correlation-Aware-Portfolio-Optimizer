@@ -10,6 +10,44 @@ Explore how stocks move together, construct diversified portfolios, and test whe
 
 ## Current progress and next task
 
+**Completed Phase 3 fixed-universe baselines (2026-10-21):**
+`examples/run_pilot_baselines.py` declares, acquires, runs and verifies a matched
+six-run development comparison. The protocol was retained before later daily
+acquisition. The same 30 securities / 29 companies use 253 initial prices from
+2022-12-28, decision 2023-12-29, and all 252 evaluation sessions from 2024-01-02
+through 2024-12-31. Twelve initial/month-end signals execute at the next session
+close. Equal weight, Ledoit–Wolf minimum variance and sample minimum variance
+use `max_weight=1.0`, USD100,000, and costs of zero and 10 bps per side. No cap,
+subset or universe tuning occurred. Reserved 2025 daily observations remain unused.
+
+All 30 raw chart histories are complete and mapped to frozen IDs. The new panel
+is consistent across training/evaluation; provider adjustment revisions do not
+reselect names or overwrite Phase 2 inputs. Missing later history fails the whole
+experiment without filling or replacement. Source responses, protocol/pilot/code
+hashes, full training/evaluation panels, version-1 bundles, target diagnostics,
+continuous equity/holdings/trade ledgers, metrics and failure handling are saved.
+The independent Python reference preserves entry delay, drift, self-financing
+costs, zero cash return and no terminal liquidation. This remains an exploratory
+experiment using a tests-only oracle, not a production replay implementation.
+
+At 10 bps per side, net growth / annualized volatility / maximum drawdown were:
+equal weight 37.85% / 16.76% / -12.26%; Ledoit–Wolf 18.11% / 8.99% / -5.54%;
+sample 17.00% / 8.92% / -4.88%. Maximum realized security weights were 5.48%,
+22.29% and 26.31%, respectively. Lower realized risk accompanied lower growth
+and greater concentration. This single current-list-biased year does not
+establish future performance or justify selecting a winner.
+
+Local artifacts are in `runs/pilot-baselines-2024-v1/` and
+`data/pilot-baselines-2024-v1/`. Verification reparses original sources,
+regenerates targets and reproduces all six complete ledgers and metric rows.
+The first output is retained separately after a CSV dtype-verification fix;
+protocol/data/economic settings were unchanged. See
+[docs/pilot-baselines.md](docs/pilot-baselines.md) for reproduction and evidence.
+All 511 Python tests, Ruff lint/format and diff checks pass; 11 new tests cover
+hand-calculated metrics, issuer/cash concentration, a full synthetic 30-security
+six-run replay, tampering, membership changes, holdout overlap and missing later
+history. No dependencies or C++ code changed; C++ checks were not rerun.
+
 **Completed Phase 2 market pilot (2026-10-21):** the public-source acquisition
 adapter now retains Nasdaq directory, OpenFIGI classification and raw Yahoo
 chart evidence, with explicit source-symbol/exchange mapping. Policy v2 uses
@@ -108,6 +146,7 @@ historical evidence, not a guarantee about later changes.
 | CLI parser construction and command-handler dispatch | `src/portfolio_lab/cli.py`, `src/portfolio_lab/commands/` |
 | Explicit common-stock classification, training-window price/activity checks, deterministic pilot ranking and complete cached audits | `src/portfolio_lab/data/screening.py`, `src/portfolio_lab/research/pilot.py` |
 | Public-source acquisition, source replay and offline 30-stock pilot demonstration and frozen-membership evaluation validation | `src/portfolio_lab/data/market_pilot.py`, `examples/prepare_market_pilot.py`, `examples/prepare_pilot_demo.py`, `tests/unit/test_market_pilot.py` |
+| Exploratory fixed-pilot six-run baseline comparison and descriptive metrics | `examples/run_pilot_baselines.py`, `src/portfolio_lab/research/comparison.py`, `configs/pilot-baselines-2024.json` |
 | Current Nasdaq/other-exchange directory discovery, deterministic raw/normalized snapshots and independent hash/reparse validation | `src/portfolio_lab/data/discovery.py`, `tests/unit/test_discovery.py` |
 | Yahoo daily downloads, calendar/currency validation and snapshots with provenance/checksums | `src/portfolio_lab/data/yahoo.py` |
 | Shared exchange-session ranges for downloads and preparation | `src/portfolio_lab/data/calendar.py` |
@@ -152,18 +191,20 @@ See `docs/reference-replay.md` for the API, numerical limitations and evidence.
 
 **Priority update (2026-10-21): market-sourced universe expansion.**
 [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md) defines the staged work.
-Phase 1 discovery and Phase 2's real 30-stock pilot are complete and verified
-above. The existing Python reference supports exploratory baseline runs; C++
-remains the production replay goal. Subset selection remains planned.
+Phases 1–3 are complete: directory discovery, a frozen real 30-security pilot,
+and matched broader development baselines are verified above. The existing
+Python reference supports exploratory runs; C++ remains the production replay
+goal. Historical eligibility and subset selection remain planned.
 
-**Next concrete task: declare and implement Phase 3 broader baselines.**
-Freeze a fresh evaluation protocol before acquiring later daily data: use the
-frozen 30 IDs, matched dates, explicit holdout boundaries, accepted current-list
-bias, primary metrics, and costs. Compare monthly equal weighting, Ledoit–Wolf
-minimum variance and sample-covariance minimum variance with `max_weight=1.0`,
-at zero and 10 basis points. Record concentration and complete accounting ledgers;
-missing later data fails without replacing a stock. Keep the existing AAPL/MSFT
-and reserved 2025 artifacts unchanged. Do not tune caps or subsets in this step.
+**Next concrete task: Phase 4 historical-universe requirements and source feasibility.**
+Specify the evidence needed for as-of membership, identity/symbol changes,
+listings, suspensions, exits and delisting/terminal returns, then assess available
+sources and usage rights. Do not turn missing observations into zero returns,
+substitute surviving names, or claim that current-directory screening eliminates
+survivorship bias. Implement historical eligibility only when those inputs can
+be supported. Keep the current 30-security baseline, existing AAPL/MSFT artifacts
+and reserved 2025 holdout unchanged. C++ ledger parity remains a separately
+reviewable engineering task; cap and subset tuning remain deferred.
 
 **Deferred engineering task: first C++ replay vertical slice with ledger parity.**
 
@@ -209,12 +250,12 @@ minimum variance over the full candidate universe on matched dates; low training
 correlation alone is not an out-of-sample success criterion. Record all searches,
 avoid choosing sets using future outcomes, and keep final holdout data separate.
 Neither a subset selector nor a broadly validated strategy is implemented yet.
-The broader universe, subset rules and fresh experiment protocol remain to be
-specified; do not freeze a strategy from the two-stock diagnostics.
+The fixed broader universe and development protocol are verified above;
+historical universe rules and subset procedures remain to be specified; do not freeze a strategy from the two-stock diagnostics.
 
 **Remaining work and blockers:** the market pilot is frozen and source-replay
-verified. A fresh experiment/holdout protocol and later complete panel are the
-next gate for broader baselines. Current directory data cannot support historical
+verified, and the Phase 3 broader baseline comparison is complete. Historical
+source evidence is the next gate for retrospective eligibility. Current directory data cannot support historical
 membership or delisting claims; broader data usage rights need separate review.
 There is no known blocker for the deferred C++ slice.
 The reference's continuous accounting and future-return isolation are verified
