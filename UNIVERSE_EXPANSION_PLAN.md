@@ -222,7 +222,7 @@ See [docs/pilot-baselines.md](docs/pilot-baselines.md) for protocol, metrics,
 provenance, limitations and reproducible stages. C++ parity is now independently
 verified on offline fixtures; the recorded market outputs were not rerun.
 
-## Phase 4: historical eligibility and data-contract requirements
+## Phase 4: historical eligibility and data-contract requirements — mechanics verified; real source gate pending
 
 Separate a current-list demonstration from historical stock-selection evidence.
 For credible retrospective selection, establish membership, security identity,
@@ -243,6 +243,13 @@ collect dated snapshots for future prospective evaluation.
 Completion: an explicit supported data policy, tested synthetic listing/exit
 cases and a source that supports the intended claim. Do not infer historical
 membership from today's directory or a full-period successful-download list.
+
+Implemented mechanics: versioned as-of events and held-position guards now cover
+synthetic listings, renames, suspensions, membership changes and exits. Stable IDs
+are separate from ticker attributes; effective and known-at dates remain distinct.
+Unknowns/conflicts and unsupported held outcomes fail. No real historical source
+coverage, ragged-panel return contract or terminal settlement model is claimed.
+See [docs/historical-eligibility.md](docs/historical-eligibility.md).
 
 ## Phase 5: choose stock sets inside each training window
 

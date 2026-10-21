@@ -8,3 +8,7 @@ live in `portfolio_lab.run_bundle`; see [usage](../docs/run-bundles.md).
 result/status contract. Python validates the research bundle and generates the
 request; C++ checks its numerical inputs/hashes and replays it. Python then
 verifies the complete ledgers. See [usage](../docs/cpp-replay.md).
+
+[historical-eligibility-v1.md](historical-eligibility-v1.md) defines the implemented
+stable-ID, known-at/effective event model and held-position safety policy. Real
+historical sources and terminal accounting remain unsupported gates.

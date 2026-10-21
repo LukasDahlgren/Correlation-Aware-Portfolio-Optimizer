@@ -24,7 +24,8 @@ synthetic demonstration and a frozen 30-stock market pilot are verified. The mar
 pilot uses a current directory and 2023 training history, with accepted
 survivorship/selection bias. Phase 3 now compares the fixed pilot’s three
 baselines over 2024 at zero and 10 bps per side using the Python accounting
-reference. Historical eligibility and subset selection remain planned. See [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md)
+reference. Historical eligibility event mechanics are verified on synthetic data. Real
+historical sources, terminal accounting and stock-set selection remain pending. See [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md)
 and [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ## Getting started
@@ -100,6 +101,13 @@ search. Minimum variance had lower realized risk, lower growth and greater
 concentration than equal weighting in this biased development year. These are
 exploratory reference results. The C++ replay implementation is now independently
 verified on offline fixtures; this change does not rerun or tune market results.
+
+## Historical eligibility groundwork
+
+[Historical eligibility](docs/historical-eligibility.md) now provides stable IDs,
+as-of listing/membership/symbol/tradability evidence and held-position guards.
+Real historical source coverage and terminal accounting remain explicit gates;
+no reserved 2025 observations were used.
 
 ## Download market data
 

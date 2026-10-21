@@ -10,6 +10,22 @@ Explore how stocks move together, construct diversified portfolios, and test whe
 
 ## Current progress and next task
 
+**Historical eligibility groundwork (2026-10-21):**
+`research/eligibility.py` defines stable security IDs and source-referenced events
+with separate effective/known-at sessions. As-of audits exclude unknown state,
+apply only decision-known announcements through execution, and retain reasons.
+Held-position guards block missing/invalid returns, unsupported exits/delistings
+and unavailable trading. Symbol changes keep the same security ID. Membership
+removal permits a normal later sale; it never deletes an existing holding.
+Conflicting effective assertions fail. Phase 4's **real historical source and
+terminal-accounting gate remains incomplete**: synthetic evidence is not a
+point-in-time vendor dataset, and no real source has been selected/acquired.
+
+Verification: 30 focused offline tests pass; Ruff and diff checks pass.
+No real historical source or reserved observations were acquired. See
+[the eligibility guide](docs/historical-eligibility.md) and
+[the evidence contract](contracts/historical-eligibility-v1.md).
+
 **Completed C++ replay vertical slice (2026-10-21):** the C++17 numerical library
 now applies returns to existing exposures, executes targets at the next validated
 session close, solves self-financing proportional fees, and carries holdings/cash
