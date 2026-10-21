@@ -137,6 +137,7 @@ Malformed input raises `ValueError`; writing to an existing path raises
 `FileExistsError`. No fallback or weight repair occurs. A missing manifest after
 an interrupted write makes the directory incomplete.
 
-The next task is an independent Python reference replay against the hand-worked
-fixture, followed by C++ parity. Actual strategy comparisons require those
-accounting checks and subsequent out-of-sample evaluation.
+The [independent Python reference replay](reference-replay.md) now matches the
+hand-worked fixture and verifies timing/accounting invariants. C++ replay with
+full ledger parity is the next implementation. Actual strategy comparisons
+require verified production accounting and subsequent out-of-sample evaluation.

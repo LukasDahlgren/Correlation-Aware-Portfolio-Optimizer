@@ -174,4 +174,7 @@ inputs and reject unsupported versions. Future output ledgers/status are still
 specified provisionally in section 6 of the plan, not implemented here.
 
 The committed `tests/fixtures/tiny_accounting/` example supplies independent
-hand-calculated accounting expectations for the next implementation.
+hand-calculated accounting expectations. The tests-only Python reference now
+matches those ledgers; see [docs/reference-replay.md](../docs/reference-replay.md)
+for its API and numerical policy. Production C++ replay and output files remain
+planned.

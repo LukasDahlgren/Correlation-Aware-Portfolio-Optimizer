@@ -2,9 +2,10 @@
 
 All inputs are invented, redistributable numbers. No provider data is included.
 `input/` is a complete version-1 bundle with explicit fixed signals, not an
-optimizer output. `expected/` contains hand-calculated replay ledgers; the engine
-and reference replay do not exist yet. The fixture bypasses 252-row estimation
-because it tests accounting, not statistical fitting.
+optimizer output. `expected/` contains hand-calculated replay ledgers; the Python
+reference now matches every field in these files. The C++ engine is not yet
+implemented. The fixture bypasses 252-row estimation because it tests accounting,
+not statistical fitting. See [the reference API](../../../docs/reference-replay.md).
 
 Currency is USD, starting cash 1,000, costs 100 basis points (c = 0.01) per
 purchase/sale, zero cash return, 100% target cap. The exaggerated cost makes

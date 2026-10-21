@@ -11,7 +11,8 @@ output. Python APIs load verified snapshots, calculate daily returns and estimat
 training-window correlations and covariance, solve constrained minimum-variance
 portfolios, generate calendar-aware rolling target schedules, and save/load
 validated version-1 run bundles. A tiny fixture documents hand-worked accounting.
-The C++ CLI supports help and version output; simulation is not implemented yet.
+A tests-only Python reference replays bundles against hand-calculated accounting.
+The C++ CLI supports help and version output; C++ simulation is not implemented yet.
 
 ## Getting started
 
@@ -151,8 +152,11 @@ overwritten. See [docs/run-bundles.md](docs/run-bundles.md) for an offline examp
 and [contracts/run-bundle-v1.md](contracts/run-bundle-v1.md) for the exact format.
 
 The [tiny accounting fixture](tests/fixtures/tiny_accounting/README.md) contains
-hand-calculated expected costs and equity. Python reference replay and C++
-simulation remain the next work; no strategy performance has been evaluated.
+hand-calculated expected costs, holdings and trades. The independent Python
+reference replay verifies these ledgers, delayed execution, drift and
+self-financing costs. See [docs/reference-replay.md](docs/reference-replay.md)
+for the tests-only API and numerical policy. C++ simulation is the next work;
+no strategy performance has been evaluated.
 
 ## Development checks
 
@@ -177,6 +181,7 @@ ctest --test-dir build --output-on-failure
 | `cpp/tests/` | Reserved for engine and accounting tests |
 | `tests/unit/` | Focused Python module and CLI tests |
 | `tests/integration/` | Offline provider-to-portfolio pipeline tests |
+| `tests/reference_replay.py`, `tests/test_reference_replay.py` | Independent accounting oracle and ledger/timing checks |
 | `tests/fixtures/` | Shared synthetic accounting inputs and expected ledgers |
 | `configs/` | Reserved for demo and research configurations |
 | `contracts/` | Versioned Python–C++ input file specification |
