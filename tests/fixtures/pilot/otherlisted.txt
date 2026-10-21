@@ -1,0 +1,4 @@
+ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol
+NYCO|Invented Closed-End Fund|N|NYCO|N|100|N|NYCO
+ZUNK|Invented Unsupported Exchange|U|ZUNK|N|100|N|ZUNK
+File Creation Time: 0131202417:03||||||

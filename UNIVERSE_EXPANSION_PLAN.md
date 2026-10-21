@@ -2,11 +2,13 @@
 
 Date: 2026-10-21
 
-Status: Phase 1 implemented and verified on 2026-10-21. Eligibility screening
-and stock-set selection remain planned. This implementation was explicitly
-scoped to Phase 1. C++ remains the intended production simulation engine.
-See [docs/market-discovery.md](docs/market-discovery.md) for the discovery API,
-snapshot contract, access/usage review and real-source smoke check.
+Status: Phase 1 discovery and Phase 2 screening/pilot APIs are implemented and
+verified on 2026-10-21. A synthetic 30-stock pilot is reproducible; the real market
+pilot remains pending actual classification/mapping and verified activity inputs.
+Broader baselines, historical eligibility and stock-set selection remain planned.
+C++ remains the intended production simulation engine. See
+[docs/market-discovery.md](docs/market-discovery.md) and
+[docs/pilot-selection.md](docs/pilot-selection.md) for contracts and limitations.
 
 ## Objective
 
@@ -38,10 +40,12 @@ Available now: explicit-symbol Yahoo downloads, immutable snapshots with hashes,
 validated adjusted returns, sample/Ledoit–Wolf covariance, minimum variance,
 252-return monthly schedules, version-1 input bundles and a tests-only Python
 reference replay. Reference ledgers match the hand-calculated fixture. Phase 1
-adds validated Nasdaq Trader directory snapshots. The latest application checkpoint is 366 passing tests, including 82 offline discovery
-cases; it does not verify eligibility or stock-set selection.
+adds validated Nasdaq Trader directory snapshots. Phase 2 adds classification,
+training-only eligibility/ranking, frozen pilot snapshots and evaluation-data
+audits. The latest checkpoint is 476 passing tests, including 110 screening/pilot
+cases. This does not verify real market pilot inputs or stock-set selection.
 
-The Yahoo price downloader takes a supplied symbol list. It does not classify
+The Yahoo price downloader takes a supplied symbol list. It does not itself classify
 ordinary shares, screen liquidity or reconstruct historical membership. The new
 directory adapter discovers current listings only. The scheduler uses every column of a fixed, complete return panel.
 It does not choose subsets or vary the eligible universe over time.
@@ -117,7 +121,7 @@ historical membership. Source metadata keeps the footer timezone unknown.
 No new CLI, ranking or price acquisition was added. Usage scope and remaining
 rights questions are documented in the discovery guide.
 
-## Phase 2: training-only eligibility and a reproducible pilot — next task
+## Phase 2: training-only eligibility and a reproducible pilot — APIs verified; real inputs pending
 
 First establish a classification source/policy. ETF=false alone does not prove
 ordinary common shares. Exclude test securities and unsupported types such as
@@ -148,8 +152,22 @@ Completion: save all discovered candidates, classification evidence, each
 eligibility decision/reason, ranking values, selected IDs, decision dates, source
 hashes and configuration. Rerunning the same inputs selects the same stocks.
 Mutating observations after a decision must not alter its eligibility/ranking.
-This phase needs an explicit eligibility API and activity-data support; neither
-is provided by the current adjusted-price loader alone.
+This phase needs an explicit eligibility API and activity-data support; these
+are now available through the separate screening/pilot APIs. The adjusted-price
+loader alone still does not satisfy that activity contract.
+
+Implemented in `data/screening.py` and `research/pilot.py`: conservative explicit
+OpenFIGI classification, source-to-provider mapping evidence, 253 consecutive
+prices, 60-session activity median, deterministic ranking, cached source/audit
+snapshots and frozen-membership evaluation-data failures. The offline example
+audits 40 invented records and freezes 30, with reproducible hashes and future-data
+isolation tests. Fetch errors block the whole pilot; rule exclusions remain
+distinct and audited. No minimum liquidity threshold was introduced.
+
+The real pilot is not complete. Actual OpenFIGI/mapping evidence and a verified
+activity provider/adapter must be supplied, along with initial decision dates
+and request settings, before market acquisition. No real broader universe or
+performance was evaluated. See the pilot guide for the exact API/source boundary.
 
 ## Phase 3: broader fixed-universe baselines
 
@@ -239,7 +257,8 @@ changes in separate reviewable tasks.
 
 ## Completion checks and open decisions
 
-- Phase 1 discovery is implemented and verified; Phase 2 is the next task.
+- Phase 1 discovery and Phase 2 APIs/synthetic pilot are verified; real pilot
+  inputs remain the next gate before Phase 3.
 - Confirm directory access/usage conditions and ordinary-share classification
   coverage before implementing eligibility.
 - Finalize the liquidity measure, any threshold, data request limits and pilot

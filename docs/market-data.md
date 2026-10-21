@@ -2,7 +2,9 @@
 
 For current market listings before price acquisition, see the separate
 [discovery API](market-discovery.md). It does not establish price-provider
-mappings or ordinary-share eligibility.
+mappings or ordinary-share eligibility. The separate
+[pilot screening API](pilot-selection.md) requires explicit classification and
+verified activity conventions; this Yahoo loader does not supply them.
 
 Install the locked dependencies with `uv sync --locked`. The `download` command
 uses yfinance without an API key:

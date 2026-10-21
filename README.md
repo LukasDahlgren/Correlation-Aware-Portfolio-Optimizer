@@ -11,16 +11,18 @@ output. Python APIs load verified snapshots, calculate daily returns and estimat
 training-window correlations and covariance, solve constrained minimum-variance
 portfolios, generate calendar-aware rolling target schedules, and save/load
 validated version-1 run bundles. Nasdaq Trader directory APIs discover current
-listings and save/load verified raw and normalized snapshots. A tiny fixture
+listings and save/load verified raw and normalized snapshots. Eligibility APIs
+validate explicit classifications and training/activity data, rank candidates,
+and save/load frozen pilot audits. A tiny fixture
 documents hand-worked accounting.
 A tests-only Python reference replays bundles against hand-calculated accounting.
 The C++ CLI supports help and version output; C++ simulation is not implemented yet.
 
-Market-directory discovery (expansion Phase 1) is implemented. Next work is an
-explicit classification/eligibility policy and training-only pilot selection,
-followed by broader portfolio baselines. See
-[UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md) and
-[PROJECT_PLAN.md](PROJECT_PLAN.md). Eligibility and subset selection remain planned.
+Expansion Phases 1 and 2 now have verified discovery/screening APIs and a runnable
+synthetic 30-stock pilot. A real pilot still needs verified classification,
+provider mapping and activity inputs. Broader portfolio baselines and subset
+selection remain planned. See [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md)
+and [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ## Getting started
 
@@ -54,6 +56,23 @@ classifications. This discovers current listings; it does not establish ordinary
 shares, historical membership or provider mappings. No prices are downloaded.
 See [docs/market-discovery.md](docs/market-discovery.md) for the snapshot contract,
 access conditions and verified real-source check. There is no discovery CLI.
+
+## Screen and freeze a pilot
+
+Run the complete invented demonstration offline:
+
+```bash
+uv run python examples/prepare_pilot_demo.py --output data/pilot-demo
+```
+
+It audits 40 synthetic listings and selects 30 by trailing activity. The Python
+APIs require explicit common-stock classification and provider mapping evidence,
+253 consecutive training prices and 60 activity sessions. They retain exclusions,
+fetch failures, source hashes and deterministic ranks. Failed acquisitions prevent
+freezing a pilot; missing later evaluation data fails without replacement.
+See [docs/pilot-selection.md](docs/pilot-selection.md) for the APIs and contracts.
+The existing Yahoo loader does not automatically establish compatible activity
+units. No real market pilot or investment result is claimed by this example.
 
 ## Download market data
 

@@ -6,9 +6,44 @@ See [README.md](README.md) for a short introduction and setup instructions.
 
 Explore how stocks move together, construct diversified portfolios, and test whether their estimated risk benefits survive on later, unseen data after trading costs.
 
-**Status:** Nasdaq Trader current-directory discovery with verified snapshots, Yahoo Finance downloads, verified snapshot loading, daily return calculation, training-window correlation/covariance estimation, constrained minimum-variance optimization, calendar-aware rolling target schedules and version-1 input bundles are implemented. A tests-only independent Python reference replay matches hand-calculated ledgers and verifies timing/accounting invariants. Production C++ replay and reporting remain planned. The sections below describe the intended system unless explicitly marked as available.
+**Status:** Audited training-only eligibility/ranking and frozen pilot snapshots, Nasdaq Trader current-directory discovery with verified snapshots, Yahoo Finance downloads, verified snapshot loading, daily return calculation, training-window correlation/covariance estimation, constrained minimum-variance optimization, calendar-aware rolling target schedules and version-1 input bundles are implemented. A tests-only independent Python reference replay matches hand-calculated ledgers and verifies timing/accounting invariants. Production C++ replay and reporting remain planned. The sections below describe the intended system unless explicitly marked as available.
 
 ## Current progress and next task
+
+**Completed Phase 2 API implementation (2026-10-21):** added explicit
+OpenFIGI common-stock evidence validation, independent provider-symbol mapping,
+253-session price/252-return checks, compatible listing/calendar/currency checks,
+and 60-session median activity ranking. Unknown classification/mapping is
+ineligible; declared unsupported types are excluded. The activity contract accepts
+documented provider traded value or verified as-traded close/volume, with source
+bytes, retrieval times and convention evidence. The Yahoo adapter is unchanged
+and does not automatically satisfy this contract.
+
+`build_pilot_snapshot` requests only the initial training range, sequentially,
+with one candidate/call, zero retries/fallbacks and a declared request ceiling.
+All candidates, rule exclusions, acquisition errors, ranks and frozen IDs are
+saved alongside exact source bytes, configuration digest and hashes. Any
+acquisition failure prevents freezing; insufficient eligibility also fails with
+a saved audit. Loading verifies inputs and reproduces selection without requests.
+A separate evaluation-data audit enforces frozen membership and complete later
+prices, recording failures without substituting stocks or fabricating returns.
+
+Verification: all 476 Python tests pass, including 110 new screening/pilot cases;
+Ruff lint/format and diff checks pass. Tests include hand-worked medians, split
+units, deterministic 30-stock snapshots, future-data mutation, limits/fetch
+failures, source tampering and frozen evaluation failures. The runnable offline
+`examples/prepare_pilot_demo.py` audits 40 invented listings and selects S031
+through S002; verified local output is `data/pilot-demo-2024-01-31-v4/pilot/`.
+No real classifications, market history, performance or reserved holdout were
+acquired/evaluated. No dependencies or C++ sources changed; C++ checks were not
+rerun. See [docs/pilot-selection.md](docs/pilot-selection.md).
+
+**Real pilot remains pending:** OpenFIGI responses are imported evidence, not
+an implemented bulk acquisition service. Real classification/mapping coverage,
+a history adapter with independently verified activity definitions, acquisition
+limits and an initial decision date still need to be supplied/frozen. Current
+membership/classification is explicitly a biased demonstration policy, not a
+historical-universe claim. The synthetic example verifies mechanics only.
 
 **Completed expansion Phase 1 (2026-10-21):** added
 `portfolio_lab.data.discovery` with strict Nasdaq/other-listings parsing,
@@ -33,8 +68,7 @@ and the reserved holdout are unchanged.
 Verification: 82 focused discovery tests and the full Python suite (366 tests)
 pass, as do Ruff lint/format and diff whitespace checks. No dependencies changed.
 C++ checks were not rerun because its sources/build configuration did not change.
-This is the latest implementation checkpoint; the earlier checkpoints below
-remain historical evidence.
+This Phase 1 checkpoint is historical; Phase 2 verification is recorded above.
 
 **Structure update (2026-10-21):** created the reserved `configs/`, `contracts/`,
 `cpp/include/portfolio/`, `cpp/tests/`, `tests/fixtures/` and `notebooks/` folders
@@ -66,6 +100,8 @@ historical evidence, not a guarantee about later changes.
 | Implemented | Owning code |
 |---|---|
 | CLI parser construction and command-handler dispatch | `src/portfolio_lab/cli.py`, `src/portfolio_lab/commands/` |
+| Explicit common-stock classification, training-window price/activity checks, deterministic pilot ranking and complete cached audits | `src/portfolio_lab/data/screening.py`, `src/portfolio_lab/research/pilot.py` |
+| Offline 30-stock pilot demonstration and frozen-membership evaluation validation | `examples/prepare_pilot_demo.py`, `tests/unit/test_screening.py`, `tests/unit/test_pilot.py` |
 | Current Nasdaq/other-exchange directory discovery, deterministic raw/normalized snapshots and independent hash/reparse validation | `src/portfolio_lab/data/discovery.py`, `tests/unit/test_discovery.py` |
 | Yahoo daily downloads, calendar/currency validation and snapshots with provenance/checksums | `src/portfolio_lab/data/yahoo.py` |
 | Shared exchange-session ranges for downloads and preparation | `src/portfolio_lab/data/calendar.py` |
@@ -81,7 +117,7 @@ historical evidence, not a guarantee about later changes.
 | Offline scheduling tests for exact windows, exchange timing, common universe/cap, validation failures and future-data mutation isolation | `tests/unit/test_walk_forward.py` |
 | Offline bundle round trips for all three scheduled strategies, invalid contracts and hand-worked ledger reconciliation | `tests/unit/test_run_bundle.py` |
 
-Usage is documented in [README.md](README.md), [docs/market-discovery.md](docs/market-discovery.md), [docs/market-data.md](docs/market-data.md), [docs/statistics.md](docs/statistics.md), [docs/optimization.md](docs/optimization.md), [docs/walk-forward.md](docs/walk-forward.md), [docs/run-bundles.md](docs/run-bundles.md) and [docs/reference-replay.md](docs/reference-replay.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
+Usage is documented in [README.md](README.md), [docs/pilot-selection.md](docs/pilot-selection.md), [docs/market-discovery.md](docs/market-discovery.md), [docs/market-data.md](docs/market-data.md), [docs/statistics.md](docs/statistics.md), [docs/optimization.md](docs/optimization.md), [docs/walk-forward.md](docs/walk-forward.md), [docs/run-bundles.md](docs/run-bundles.md) and [docs/reference-replay.md](docs/reference-replay.md). The `prepare` and `report` CLI commands do not exist yet. C++ currently provides only CLI help/version output.
 
 **Completed statistics task:** `estimate_statistics(training_returns)` uses only the supplied chronological return window. Sample covariance uses N−1; Ledoit–Wolf uses scikit-learn's centered N-denominator empirical covariance, with common scaling before shrinkage and restoration to daily units to keep fourth moments representable. `validate_covariance` checks labelled matrices and returns the 2-norm condition number. Symmetry errors and negative eigenvalues are tolerated only up to `1e-10 * max(diagonal variance)`; no matrix repair is performed. Singular sample covariance is accepted as a diagnostic, with infinite or very large finite condition numbers. Tests cover known Pearson/sample results, independently hand-calculated partial shrinkage, preparation integration, return-scale invariance, singular inputs and distinct validation failures.
 
@@ -108,25 +144,24 @@ All assets appear in daily holdings and scheduled trade vectors, including
 zeros. This is an independent test oracle, not a production Python simulator.
 See `docs/reference-replay.md` for the API, numerical limitations and evidence.
 
-**Priority update (2026-10-21): market-sourced universe expansion.** The user
-wants stock discovery and selection rules to replace manually chosen names.
+**Priority update (2026-10-21): market-sourced universe expansion.**
 [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md) defines the staged work.
-Phase 1 discovery is implemented and verified above. The existing Python
-reference supports exploratory baseline runs; C++ remains the production replay
-goal, deferred while expansion begins. The user scoped this implementation to
-Phase 1; eligibility, experiments and subset selection remain separate tasks.
+Phase 1 discovery and Phase 2 screening/pilot APIs are implemented and verified
+above. The existing Python reference supports exploratory baseline runs; C++
+remains the production replay goal. No real broader pilot or subset selection
+has been verified.
 
-**Next task: classification policy and training-only eligibility (expansion
-Phase 2).** Establish a source/policy that can positively identify ordinary
-common shares; ETF=false and directory presence alone are insufficient. Declare
-pilot decision dates, compatible currency/calendar and activity-data conventions,
-request/retry limits and ranking settings before performance inspection. Add an
-explicit audited eligibility API and cached history/activity support; unknown
-classification and fetch failures must remain visible with reasons. Select the
-pilot mechanically from initial training data only, with future-data mutation
-tests and a frozen membership audit. Fail if fewer than 30 qualify. Do not
-invent historical membership, repair provider symbols or tune against the
-reserved holdout. Later experiment/selection gates remain in the expansion plan.
+**Next concrete task: satisfy the real-pilot source gate, then prepare Phase 3.**
+Supply retained unambiguous classification evidence and verified provider-symbol
+mappings for a declared discovery snapshot, and implement/select a history adapter
+with independently established activity conventions. Freeze the decision date,
+requests/rules and pilot inputs before acquisition; run and retain the complete
+candidate audit and selected 30 IDs. Do not infer volume units from Yahoo adjusted
+close or turn unknown classification into an ordinary share. If sources remain
+unavailable, retain the synthetic demonstration and clearly label that limit.
+Then declare the fresh Phase 3 protocol (evaluation/holdout dates, source bias,
+metrics, costs and full-universe baselines) before obtaining/evaluating its later
+data. Keep the existing AAPL/MSFT and reserved 2025 artifacts unchanged.
 
 **Deferred engineering task: first C++ replay vertical slice with ledger parity.**
 
@@ -175,10 +210,10 @@ Neither a subset selector nor a broadly validated strategy is implemented yet.
 The broader universe, subset rules and fresh experiment protocol remain to be
 specified; do not freeze a strategy from the two-stock diagnostics.
 
-**Remaining work and blockers:** Phase 1 discovery is verified. Ordinary-share
-classification coverage, eligibility/activity inputs, pilot dates and the new
-experiment protocol must be resolved at the expansion plan's stated gates before
-Phase 2 and broader experiments. Current directory data cannot support historical
+**Remaining work and blockers:** discovery and screening/pilot APIs are verified
+on synthetic inputs. Actual classification/mapping coverage, verified activity
+data/adapter, pilot dates and the fresh experiment protocol remain the gate for
+a real pilot and broader experiments. Current directory data cannot support historical
 membership or delisting claims; broader data usage rights need separate review.
 There is no known blocker for the deferred C++ slice.
 The reference's continuous accounting and future-return isolation are verified
@@ -684,12 +719,14 @@ corr-aware-portfolio-optimizer/
 │   │   ├── calendar.py
 │   │   ├── discovery.py        # Current directories and validated snapshots
 │   │   ├── preparation.py
+│   │   ├── screening.py       # Classification evidence and activity validation
 │   │   └── yahoo.py
 │   └── research/
 │       ├── __init__.py
 │       ├── statistics.py
 │       ├── optimization.py
-│       └── walk_forward.py
+│       ├── walk_forward.py
+│       └── pilot.py           # Eligibility, ranking, snapshots and evaluation audit
 ├── cpp/
 │   ├── include/portfolio/     # Reserved: engine types and interfaces
 │   ├── src/
@@ -702,10 +739,12 @@ corr-aware-portfolio-optimizer/
 │   ├── unit/                  # Focused module and CLI tests
 │   ├── integration/           # Provider-to-portfolio pipeline tests
 │   └── fixtures/              # Tiny accounting inputs and expected ledgers
+├── examples/                  # Runnable invented pilot demonstration
 ├── notebooks/                 # Reserved: exploration, not production logic
 ├── data/                      # Local snapshots; ignored by Git
 ├── runs/                      # Generated run bundles; ignored by Git
 └── docs/
+    ├── pilot-selection.md
     ├── market-discovery.md
     ├── market-data.md
     ├── statistics.md

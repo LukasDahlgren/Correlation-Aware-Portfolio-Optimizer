@@ -4,6 +4,8 @@ Phase 1 of [the expansion plan](../UNIVERSE_EXPANSION_PLAN.md) provides a Python
 API for Nasdaq Trader directory discovery. It does not determine eligibility,
 map Yahoo symbols, download prices, rank stocks or select a portfolio. There is
 no discovery CLI command. All downloaded files remain in Git-ignored `data/`.
+For the separate Phase 2 classification, eligibility and pilot APIs, see
+[pilot selection](pilot-selection.md).
 
 ## Access and source scope
 

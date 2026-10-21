@@ -1,0 +1,40 @@
+Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares
+S000|Invented Company 000 Common Stock|Q|N|N|100|N|N
+S001|Invented Company 001 Common Stock|Q|N|N|100|N|N
+S002|Invented Company 002 Common Stock|Q|N|N|100|N|N
+S003|Invented Company 003 Common Stock|Q|N|N|100|N|N
+S004|Invented Company 004 Common Stock|Q|N|N|100|N|N
+S005|Invented Company 005 Common Stock|Q|N|N|100|N|N
+S006|Invented Company 006 Common Stock|Q|N|N|100|N|N
+S007|Invented Company 007 Common Stock|Q|N|N|100|N|N
+S008|Invented Company 008 Common Stock|Q|N|N|100|N|N
+S009|Invented Company 009 Common Stock|Q|N|N|100|N|N
+S010|Invented Company 010 Common Stock|Q|N|N|100|N|N
+S011|Invented Company 011 Common Stock|Q|N|N|100|N|N
+S012|Invented Company 012 Common Stock|Q|N|N|100|N|N
+S013|Invented Company 013 Common Stock|Q|N|N|100|N|N
+S014|Invented Company 014 Common Stock|Q|N|N|100|N|N
+S015|Invented Company 015 Common Stock|Q|N|N|100|N|N
+S016|Invented Company 016 Common Stock|Q|N|N|100|N|N
+S017|Invented Company 017 Common Stock|Q|N|N|100|N|N
+S018|Invented Company 018 Common Stock|Q|N|N|100|N|N
+S019|Invented Company 019 Common Stock|Q|N|N|100|N|N
+S020|Invented Company 020 Common Stock|Q|N|N|100|N|N
+S021|Invented Company 021 Common Stock|Q|N|N|100|N|N
+S022|Invented Company 022 Common Stock|Q|N|N|100|N|N
+S023|Invented Company 023 Common Stock|Q|N|N|100|N|N
+S024|Invented Company 024 Common Stock|Q|N|N|100|N|N
+S025|Invented Company 025 Common Stock|Q|N|N|100|N|N
+S026|Invented Company 026 Common Stock|Q|N|N|100|N|N
+S027|Invented Company 027 Common Stock|Q|N|N|100|N|N
+S028|Invented Company 028 Common Stock|Q|N|N|100|N|N
+S029|Invented Company 029 Common Stock|Q|N|N|100|N|N
+S030|Invented Company 030 Common Stock|Q|N|N|100|N|N
+S031|Invented Company 031 Common Stock|Q|N|N|100|N|N
+ETFO|Invented ETF|Q|N|N|100|Y|N
+TEST|Invented Test|Q|Y|N|100|N|N
+UNIT|Invented Units|Q|N|N|100|N|N
+ADRR|Invented Depositary Receipts|Q|N|N|100|N|N
+UNKN|Invented Unknown Security|Q|N|N|100|N|N
+NOMP|Invented Unmapped Common Stock|Q|N|N|100|N|N
+File Creation Time: 0131202417:03|||||||
