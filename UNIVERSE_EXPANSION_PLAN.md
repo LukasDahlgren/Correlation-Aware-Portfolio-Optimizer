@@ -6,7 +6,7 @@ Status: Phases 1–3 are complete and verified on 2026-10-21.
 A real 30-stock pilot is frozen for 2023-12-29, with retained classification,
 mapping/activity evidence and raw-source replay. It accepts current-list bias.
 Matched 2024 broader baselines are verified with the Python reference; historical
-source/terminal-outcome support remains pending. Historical event mechanics,
+source/terminal-outcome data coverage remains pending. Historical event mechanics,
 bounded stock-set selection and freeze safeguards are implemented on synthetic data.
 C++ replay and Python output validation are now implemented and verified on
 offline fixtures; the Phase 3 market comparison remains its recorded reference run. See
@@ -46,10 +46,21 @@ reference replay. Reference ledgers match the hand-calculated fixture. Phase 1
 adds validated Nasdaq Trader directory snapshots. Phase 2 adds classification,
 training-only eligibility/ranking, frozen pilot snapshots and evaluation-data
 audits. Phase 3 adds matched 2024 baseline comparisons and full reference ledgers.
-The latest checkpoint is 664 passing tests, including the guarded experiment
+The latest checkpoint is 917 passing tests, including the guarded experiment
 command, eligibility, selection, freeze safeguards and native replay parity. Real pilot inputs, selection replay
 and exploratory baseline accounting are verified; market performance of
 correlation-based stock-set selection remains untested.
+
+Lifecycle histories now integrate with all three strategies and guarded native
+experiments. See [source feasibility](docs/historical-source-feasibility.md) for
+the remaining real-data access, availability and terminal-payment requirements.
+
+Matched dynamic-eligibility baseline groundwork is now implemented: an explicit
+schema-2 freeze declares subset selection, equal weighting and full-eligible
+Ledoit–Wolf minimum variance across all costs. Every cell shares candidate
+eligibility, dates, training history and accounting assumptions, with independent
+audits and complete native ledgers. Synthetic comparisons establish machinery,
+not market performance. Original subset-only schema-1 records stay supported.
 
 The Yahoo price downloader takes a supplied symbol list. It does not itself classify
 ordinary shares, screen liquidity or reconstruct historical membership. The new
@@ -61,6 +72,16 @@ that complete panel. It cannot represent missing pre-listing prices or unknown
 delisting returns. Returns must be greater than -1, so a total-loss terminal
 return also requires an explicit contract change. Do not work around these
 limits by filling missing returns with zero or silently deleting assets.
+
+A separate lifecycle replay v2 now supports explicit prelisting nulls, source-
+supported suspended marks, terminal cash payouts/losses and exact-zero absorbing
+bankruptcy. All four native ledgers reconcile against independent hand examples
+and the Python oracle. Lifecycle-aware training/selection and guarded experiment
+integration are also implemented through explicit schema-2 requests and schema-3
+accounting/history freezes. IPO history availability, monthly matched strategies,
+terminal payouts, complete source regeneration and bankrupt metrics are audited.
+Neither this contract nor synthetic evidence supplies real historical coverage.
+See [docs/lifecycle-replay.md](docs/lifecycle-replay.md).
 
 ## Initial working settings
 
@@ -250,7 +271,11 @@ Implemented mechanics: versioned as-of events and held-position guards now cover
 synthetic listings, renames, suspensions, membership changes and exits. Stable IDs
 are separate from ticker attributes; effective and known-at dates remain distinct.
 Unknowns/conflicts and unsupported held outcomes fail. No real historical source
-coverage, ragged-panel return contract or terminal settlement model is claimed.
+coverage is claimed. The separate lifecycle-v2 accounting contract now defines
+nullable prelisting observations, explicit suspension marks, net settlements and
+absorbing bankruptcy with native/Python ledger parity. Ragged training-history
+eligibility and frozen experiment integration are now implemented and tested on
+invented histories; v1 research guards continue rejecting unsupported cases.
 See [docs/historical-eligibility.md](docs/historical-eligibility.md).
 
 ## Phase 5: choose stock sets inside each training window — implementation verified on synthetic data
@@ -316,13 +341,16 @@ No real 2025 claim was created or reserved observations accessed. Actual final
 evaluation must wait for supported data, completed development and a frozen
 procedure. See [docs/frozen-evaluation.md](docs/frozen-evaluation.md).
 
-The normal offline command now executes one frozen subset procedure over every
-declared cost, retaining research inputs/audits, native outputs, full file hashes
+The normal offline command executes the frozen strategy × cost matrix, retaining
+research inputs/audits, native outputs, full file hashes
 and validated descriptive summaries. Saved results can be revalidated without
 reopening a claim or invoking C++. Synthetic tests cover failed/partial matrices,
 source/configuration drift, held exits, phase gates and repeated claims. This
+includes matched all-eligible equal-weight and minimum-variance baselines when
+explicitly declared, and rejects substituting another strategy or altered raw
+panel even when local audits/native accounting are internally consistent. This
 adds no market tuning or real holdout use. Complete fixed panels, return >-1 and
-real historical-source/terminal-accounting gates remain unchanged. See
+real historical-source/vendor-outcome gates remain. See
 [docs/experiments.md](docs/experiments.md).
 
 ## Completion checks and open decisions

@@ -26,7 +26,7 @@ survivorship/selection bias. Phase 3 now compares the fixed pilot’s three
 baselines over 2024 at zero and 10 bps per side using the Python accounting
 reference. Historical eligibility mechanics, bounded subset selection and frozen
 evaluation safeguards are now verified on synthetic inputs. Real historical
-source coverage, terminal-outcome accounting and final reserved-data evaluation
+source coverage and final reserved-data evaluation
 remain pending. See [UNIVERSE_EXPANSION_PLAN.md](UNIVERSE_EXPANSION_PLAN.md)
 and [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
@@ -124,10 +124,31 @@ uv run pytest tests/unit/test_eligibility.py tests/unit/test_selection.py \
   tests/integration/test_frozen_evaluation.py
 ```
 
-Real historical source coverage and terminal accounting remain explicit gates.
+Real historical source coverage and final evaluation remain research gates.
+The [source assessment](docs/historical-source-feasibility.md) records the
+requirements for a real historical-data adapter and the reviewed source limits.
 Version 1 still requires complete fixed panels and returns greater than -100%;
 these guards reject unsupported cases rather than fabricating returns or exits.
 The frozen real 30-security pilot and its prior results remain unchanged.
+
+Explicit listing/suspension/terminal accounting is now available separately as
+[lifecycle replay v2](docs/lifecycle-replay.md). It handles null prelisting
+history, source-supported suspension marks, net cash payouts, total losses and
+absorbing bankruptcy through C++ with four reconciled ledgers. Run its invented
+example with `examples/prepare_lifecycle_demo.py` and the normal `replay` command.
+Lifecycle-aware training/selection and guarded experiment integration are also
+implemented: [run the complete synthetic example](docs/lifecycle-experiments.md).
+It audits IPO history availability, monthly subsets/baselines, explicit payouts,
+all strategy/cost results and single-claim final-period safeguards. Original v1
+requests and their complete-panel guards remain supported.
+
+Matched dynamic-eligibility comparisons are also implemented: freeze subset
+selection, equal weighting over all eligible securities, and full-eligible
+Ledoit–Wolf minimum variance together. The command requires every strategy ×
+cost run to pass source, audit, native accounting and held-position checks.
+To prepare the four-security synthetic comparison, add `--matched-baselines` to
+the demo helper below and use new input/output directories. See
+[matched comparisons](docs/experiments.md#matched-strategy-comparison).
 
 ## Run a guarded offline experiment
 

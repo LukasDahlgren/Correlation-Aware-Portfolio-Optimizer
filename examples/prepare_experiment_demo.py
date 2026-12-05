@@ -13,16 +13,19 @@ from portfolio_lab.research.evaluation import EvaluationSpec, freeze_evaluation
 from portfolio_lab.research.selection import SELECTION_METHOD
 
 
-def prepare_demo(output: Path, *, executable: Path) -> Path:
+def prepare_demo(
+    output: Path, *, executable: Path, matched_baselines: bool = False
+) -> Path:
     """Create synthetic development data only; no reserved observations or claim."""
     executable = executable.resolve(strict=True)
     output.mkdir(parents=True, exist_ok=False)
     sessions = trading_sessions(date(2022, 12, 1), date(2024, 2, 3), "XNYS")
     rng = np.random.default_rng(7759)
+    assets = ["A", "B", "C", "D"] if matched_baselines else ["A", "B", "C"]
     panel = pd.DataFrame(
-        rng.normal(0.0003, 0.01, (len(sessions), 3)),
+        rng.normal(0.0003, 0.01, (len(sessions), len(assets))),
         index=pd.DatetimeIndex(sessions, name="session"),
-        columns=["A", "B", "C"],
+        columns=assets,
     )
     panel.to_csv(output / "returns.csv", float_format="%.17g")
     events = []
@@ -58,7 +61,7 @@ def prepare_demo(output: Path, *, executable: Path) -> Path:
     eligibility = {"schema_version": 1, "calendar": "XNYS", "events": events}
     groups = {
         "schema_version": 1,
-        "groups": {"A": "issuer-A", "B": "issuer-B", "C": "issuer-C"},
+        "groups": {asset: f"issuer-{asset}" for asset in assets},
     }
     config = {
         "schema_version": 1,
@@ -84,7 +87,7 @@ def prepare_demo(output: Path, *, executable: Path) -> Path:
         asset_ids=tuple(panel.columns),
         selection_method=SELECTION_METHOD,
         subset_size=2,
-        candidate_score_budget=5,
+        candidate_score_budget=7 if matched_baselines else 5,
         max_weight=0.6,
         initial_capital=100000,
         cost_bps_per_side=(0.0, 10.0),
@@ -92,8 +95,11 @@ def prepare_demo(output: Path, *, executable: Path) -> Path:
         holdout_first_session=date(2024, 2, 5),
         holdout_last_session=date(2024, 2, 6),
         primary_metrics=("annualized_volatility", "max_drawdown"),
-        universe_policy="Three invented securities; no market-history claim",
+        universe_policy=f"{len(assets)} invented securities; no market-history claim",
         synthetic_data=True,
+        comparison_strategies=("subset", "equal_weight", "full_min_variance")
+        if matched_baselines
+        else ("subset",),
     )
     repository = Path(__file__).resolve().parents[1]
     package = repository / "src/portfolio_lab"
@@ -116,8 +122,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--engine", type=Path, required=True)
+    parser.add_argument(
+        "--matched-baselines",
+        action="store_true",
+        help="Freeze subset, equal-weight and full minimum-variance comparisons",
+    )
     arguments = parser.parse_args()
-    path = prepare_demo(arguments.output, executable=arguments.engine)
+    path = prepare_demo(
+        arguments.output,
+        executable=arguments.engine,
+        matched_baselines=arguments.matched_baselines,
+    )
     print(f"Prepared synthetic experiment configuration: {path}")
 
 

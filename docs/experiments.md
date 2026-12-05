@@ -2,9 +2,55 @@
 
 `portfolio-lab experiment` connects as-of eligibility, training-only selection,
 selected-only weight optimization, version-1 bundles, C++ replay and validated
-summaries. It runs one frozen subset procedure across every declared cost setting.
-It does not search methods, K, caps or outcomes. Use separate declared development
-procedures for alternative strategies; do not choose a winner using final data.
+summaries. It runs the frozen strategy and cost matrix. Subset-only procedures
+retain version-1 behavior; version 2 additionally declares matched equal-weight
+and full-eligible minimum-variance baselines. It does not search methods, K, caps
+or outcomes, or choose a winner using final data.
+
+Explicit [lifecycle experiments](lifecycle-experiments.md) are also implemented.
+Their schema-2 request replaces `returns_file` with `lifecycle_file` and requires
+a schema-3 freeze binding lifecycle accounting and 252-return history policy.
+New listings, source-valued suspensions and terminal settlements compose with
+training-only selection and the same complete strategy/cost acceptance rules.
+The original complete-panel examples and schemas below remain supported.
+
+## Matched strategy comparison
+
+Prepare a fresh synthetic matrix with four securities, three eligible at each
+decision and K=2, then run all three strategies at zero and 10 bps:
+
+```bash
+uv run python examples/prepare_experiment_demo.py \
+  --engine build/portfolio_sim --matched-baselines \
+  --output data/matched-experiment-demo
+uv run portfolio-lab experiment \
+  --config data/matched-experiment-demo/experiment.json \
+  --engine build/portfolio_sim --output runs/matched-experiment-demo
+```
+
+Before execution, the helper freezes
+`comparison_strategies=("subset", "equal_weight", "full_min_variance")` in an
+EvaluationSpec version-2 record. Both baselines use **all** decision-known eligible
+securities, not the subset's K stocks. Equal weighting assigns 1/N and estimates
+no covariance. Full minimum variance fits Ledoit–Wolf on all eligible securities.
+The subset method retains its selected-only fit. Every strategy uses the same
+252-session window, decision/execution dates, candidate eligibility, full-panel
+asset order, capital, cap and costs. No strategy or cost can be omitted after
+seeing its outcome. Membership changes alter targets, not existing holdings.
+
+Version-2 result status/summary records identify the ordered strategy matrix;
+each metric row includes `strategy`. Output directories are
+`subset-cost-000/`, `subset-cost-001/`, `equal_weight-cost-000/`,
+`equal_weight-cost-001/`, `full_min_variance-cost-000/` and
+`full_min_variance-cost-001/`. All six source bundles retain regenerable audits
+and training panels. A failed baseline, held exit or missing cost invalidates the
+whole comparison. Saved-result verification regenerates the intended strategy
+for each cell, so substituting another declared strategy is rejected too.
+
+The original subset-only demonstration below still creates schema-1 freezes and
+results with `cost-000/` paths. Existing artifacts are never migrated or rewritten.
+The new matrix is implementation evidence on invented 2024 data; it establishes
+no market-performance conclusion and does not open the real reserved holdout.
 
 ## Complete invented example
 
@@ -42,8 +88,10 @@ print(result.summary["metrics"])
 
 The original frozen procedure and its declared artifacts must remain available
 and unchanged. Snapshot/config/source/native hashes, audits, entering holdings
-and metrics are checked again. A failed or incomplete matrix cannot be loaded as
-success. This verifier is read-only; it never resets/reuses a holdout claim.
+and metrics are checked again. Each cell's entire retained training/evaluation
+panel must match the canonical frozen root input, including observations after
+the last decision. A failed or incomplete matrix cannot be loaded as success.
+This verifier is read-only; it never resets/reuses a holdout claim.
 
 ## Configuration version 1
 
@@ -71,8 +119,10 @@ Use `freeze_evaluation` to declare the corresponding `EvaluationSpec` first;
 [the freeze guide](frozen-evaluation.md) describes that API. K, method, score
 budget, cap, capital, costs, data origin, universe policy, primary metrics and
 reserved boundaries come from that immutable spec. Request fields cannot
-override them. Version 1 supports `greedy_mean_absolute_pearson_v1` on XNYS and
-USD exposures; every frozen cost setting is run, with no selective omission.
+override them. The request remains version 1, referencing either a version-1
+subset-only freeze or a version-2 strategy matrix. It supports
+`greedy_mean_absolute_pearson_v1` on XNYS and USD exposures; every frozen
+strategy/cost setting is run, with no selective omission.
 At least two evaluation sessions are required for sample volatility summaries.
 Unknown fields/versions, duplicate JSON keys, boolean numbers and malformed
 boundaries fail explicitly.
@@ -133,17 +183,17 @@ It cannot resume/retry a claimed final period. A failed attempt stays consumed;
 existing outputs and protocol records are never overwritten. These are workflow
 safeguards, not controls that can hide files from a person bypassing the API.
 
-For each declared cost setting it must:
+For each declared strategy and cost setting it must:
 
-1. Generate the decision-known eligibility and bounded selection schedule.
+1. Generate the decision-known eligibility and declared strategy schedules.
 2. Export and regenerate-check its research audit/training panel/fixed-v1 bundle.
 3. Validate frozen policy/settings, invoke C++ and reconcile numerical outputs.
 4. Check **entering** held exposures and actual trades against historical safety.
 5. Calculate descriptive metrics only from accepted native ledgers.
 
-The schedule is shared across the cost matrix: fees do not change the declared
-selection or optimization procedure. Native accounting success alone cannot
-approve an unsupported historical exit. There is no Python simulation fallback.
+Each strategy's schedule is shared across its cost matrix: fees do not change
+the declared selection or optimization procedure. Native accounting success alone
+cannot approve an unsupported historical exit. There is no Python simulation fallback.
 A later failed cost run makes the entire experiment fail; earlier native outputs
 may remain for diagnostics but no successful matrix summary is published.
 
@@ -182,6 +232,7 @@ ragged IPO panels and terminal outcome accounting remain separate gates.
 
 ```bash
 uv run pytest tests/integration/test_experiment.py
+uv run pytest tests/integration/test_experiment_matrix.py tests/unit/test_evaluation_matrix.py
 PORTFOLIO_SIM=build-sanitized/portfolio_sim uv run pytest tests/integration/test_experiment.py
 ```
 

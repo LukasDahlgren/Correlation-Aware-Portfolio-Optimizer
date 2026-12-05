@@ -12,6 +12,12 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from portfolio_lab.data.calendar import trading_sessions
+from portfolio_lab.lifecycle import (
+    BANKRUPTCY_POLICY,
+    LifecycleBundle,
+    load_lifecycle_bundle,
+)
+from portfolio_lab.replay import _inside
 from portfolio_lab.run_bundle import (
     RunBundle,
     _checksum,
@@ -19,8 +25,14 @@ from portfolio_lab.run_bundle import (
     _number,
     _read_json,
     _text,
+    _validate_records,
     load_run_bundle,
 )
+
+COMPARISON_METHODS = {
+    "equal_weight": "equal_weight_eligible_v1",
+    "full_min_variance": "full_eligible_ledoit_wolf_min_variance_v1",
+}
 
 METRICS = (
     "net_growth",
@@ -63,8 +75,30 @@ class EvaluationSpec:
     synthetic_data: bool
     calendar: str = "XNYS"
     training_observations: int = 252
+    comparison_strategies: tuple[str, ...] = ("subset",)
+    accounting_contract: str = "complete_panel_v1"
+    history_policy: str = "complete_panel_252_v1"
 
     def __post_init__(self) -> None:
+        policies = (self.accounting_contract, self.history_policy)
+        if policies not in (
+            ("complete_panel_v1", "complete_panel_252_v1"),
+            ("lifecycle_v2", "ordinary_252_session_close_v1"),
+        ):
+            raise ValueError(
+                "Accounting contract and history policy must be a supported pair"
+            )
+        strategies = self.comparison_strategies
+        if not isinstance(strategies, tuple) or not strategies:
+            raise ValueError("Comparison strategies must be a nonempty immutable tuple")
+        for strategy in strategies:
+            if type(strategy) is not str or strategy not in (
+                "subset",
+                *COMPARISON_METHODS,
+            ):
+                raise ValueError("Unsupported comparison strategy")
+        if strategies[0] != "subset" or len(set(strategies)) != len(strategies):
+            raise ValueError("Comparison strategies must be unique with subset first")
         _text(self.calendar, "calendar")
         if not isinstance(self.asset_ids, tuple) or not self.asset_ids:
             raise ValueError("asset_ids must be a nonempty immutable tuple")
@@ -154,6 +188,17 @@ def _digest(contents: bytes) -> str:
 
 def _spec_record(spec: EvaluationSpec) -> dict:
     record = dict(vars(spec))
+    if spec.accounting_contract == "complete_panel_v1":
+        record.pop("accounting_contract")
+        record.pop("history_policy")
+    if (
+        spec.comparison_strategies == ("subset",)
+        and spec.accounting_contract == "complete_panel_v1"
+    ):
+        # Preserve the original version-1 specification bytes and fingerprints.
+        record.pop("comparison_strategies")
+    else:
+        record["comparison_strategies"] = list(spec.comparison_strategies)
     for field in (
         "development_last_session",
         "holdout_first_session",
@@ -165,10 +210,20 @@ def _spec_record(spec: EvaluationSpec) -> dict:
     return record
 
 
-def _restore_spec(record: dict) -> EvaluationSpec:
+def _restore_spec(record: dict, *, schema_version: int) -> EvaluationSpec:
     expected = set(EvaluationSpec.__dataclass_fields__)
+    if schema_version in (1, 2):
+        expected.remove("accounting_contract")
+        expected.remove("history_policy")
+    if schema_version == 1:
+        expected.remove("comparison_strategies")
     _fields(record, expected, "Frozen specification")
     fields = dict(record)
+    if schema_version in (2, 3):
+        strategies = fields["comparison_strategies"]
+        if not isinstance(strategies, list):
+            raise ValueError("Frozen comparison_strategies must be an array")
+        fields["comparison_strategies"] = tuple(strategies)
     for field in (
         "development_last_session",
         "holdout_first_session",
@@ -183,7 +238,18 @@ def _restore_spec(record: dict) -> EvaluationSpec:
         if not isinstance(fields[field], list):
             raise ValueError(f"Frozen {field} must be an array")
         fields[field] = tuple(fields[field])
-    return EvaluationSpec(**fields)
+    spec = EvaluationSpec(**fields)
+    if schema_version == 3 and spec.accounting_contract != "lifecycle_v2":
+        raise ValueError(
+            "Schema-3 freeze requires the lifecycle accounting/history pair"
+        )
+    return spec
+
+
+def _freeze_schema(specification: EvaluationSpec) -> int:
+    if specification.accounting_contract == "lifecycle_v2":
+        return 3
+    return 1 if specification.comparison_strategies == ("subset",) else 2
 
 
 def freeze_evaluation(
@@ -216,7 +282,7 @@ def freeze_evaluation(
             "source_path": str(artifacts[label].resolve()),
         }
     manifest = {
-        "schema_version": 1,
+        "schema_version": _freeze_schema(specification),
         "kind": "frozen-evaluation-procedure",
         "declared_at_utc": datetime.now(UTC).isoformat(),
         "specification": _spec_record(specification),
@@ -246,7 +312,7 @@ def load_frozen_evaluation(
     )
     if (
         type(manifest["schema_version"]) is not int
-        or manifest["schema_version"] != 1
+        or manifest["schema_version"] not in (1, 2, 3)
         or manifest["kind"] != "frozen-evaluation-procedure"
     ):
         raise ValueError("Unsupported frozen evaluation schema")
@@ -257,7 +323,9 @@ def load_frozen_evaluation(
     declared = datetime.fromisoformat(manifest["declared_at_utc"])
     if declared.tzinfo is None or declared.utcoffset() != timedelta(0):
         raise ValueError("Freeze declaration must have a UTC timestamp")
-    spec = _restore_spec(manifest["specification"])
+    spec = _restore_spec(
+        manifest["specification"], schema_version=manifest["schema_version"]
+    )
     records = manifest["artifacts"]
     if not isinstance(records, dict) or not records:
         raise ValueError("Missing frozen artifacts")
@@ -354,6 +422,8 @@ def validate_frozen_bundle(directory: Path, bundle_path: Path) -> RunBundle:
     """
     frozen = load_frozen_evaluation(directory, verify_current_artifacts=True)
     spec = frozen.specification
+    if spec.accounting_contract != "complete_panel_v1":
+        raise ValueError("Lifecycle freeze cannot authorize a complete-panel v1 bundle")
     # Read policy metadata first. In particular an absent claim must fail
     # before the full loader opens any reserved return observations.
     manifest = _read_json((bundle_path / "manifest.json").read_bytes())
@@ -390,14 +460,32 @@ def validate_frozen_bundle(directory: Path, bundle_path: Path) -> RunBundle:
     ):
         raise ValueError("Run settings differ from the frozen subset procedure")
     metadata = manifest["provenance"]["metadata"]
-    selection = {
-        "method": spec.selection_method,
-        "subset_size": spec.subset_size,
-        "candidate_score_budget": spec.candidate_score_budget,
-        "training_observations": spec.training_observations,
-    }
+    supplied_selection = metadata.get("selection")
+    strategy = "subset"
+    if isinstance(supplied_selection, dict):
+        for name, method in COMPARISON_METHODS.items():
+            if supplied_selection.get("method") == method:
+                strategy = name
+                break
+    if strategy not in spec.comparison_strategies:
+        raise ValueError("Run comparison strategy was not declared in the freeze")
+    if strategy == "subset":
+        selection = {
+            "method": spec.selection_method,
+            "subset_size": spec.subset_size,
+            "candidate_score_budget": spec.candidate_score_budget,
+            "training_observations": spec.training_observations,
+        }
+    else:
+        selection = {
+            "method": COMPARISON_METHODS[strategy],
+            "subset_size": None,
+            "candidate_score_budget": 0,
+            "training_observations": spec.training_observations,
+        }
+    # JSON equality must distinguish false from 0 and true from 1.
     if (
-        metadata.get("selection") != selection
+        _json(supplied_selection) != _json(selection)
         or metadata.get("frozen_evaluation_sha256") != frozen.fingerprint
     ):
         raise ValueError(
@@ -406,3 +494,164 @@ def validate_frozen_bundle(directory: Path, bundle_path: Path) -> RunBundle:
     if metadata.get("synthetic_data") is not spec.synthetic_data:
         raise ValueError("Run data-origin policy differs from the freeze")
     return load_run_bundle(bundle_path)
+
+
+def validate_frozen_lifecycle_bundle(
+    directory: Path, bundle_path: Path
+) -> LifecycleBundle:
+    """Gate frozen lifecycle policy before opening observations or source history.
+
+    The separate research validator regenerates the history/eligibility schedule.
+    This layer binds its exported settings and retained bytes to the frozen
+    accounting procedure; it never reads history before final-claim validation.
+    """
+    frozen = load_frozen_evaluation(directory, verify_current_artifacts=True)
+    spec = frozen.specification
+    if spec.accounting_contract != "lifecycle_v2":
+        raise ValueError("Complete-panel freeze cannot authorize lifecycle accounting")
+    research = _read_json(_inside(bundle_path, "research.json"))
+    _fields(
+        research,
+        {
+            "schema_version",
+            "kind",
+            "strategy",
+            "assets",
+            "calendar",
+            "valuation_start_session",
+            "first_evaluation_session",
+            "last_evaluation_session",
+            "max_weight",
+            "run_id",
+            "currency",
+            "initial_capital",
+            "cost_bps_per_side",
+            "provenance",
+            "software",
+            "experiment",
+            "sha256",
+        },
+        "Lifecycle research record",
+    )
+    if (
+        type(research["schema_version"]) is not int
+        or research["schema_version"] != 1
+        or research["kind"] != "portfolio-lifecycle-research"
+    ):
+        raise ValueError("Unsupported lifecycle research schema/kind")
+    _validate_records(research)
+    experiment = research["experiment"]
+    holdout = experiment["holdout"]
+    if (
+        holdout["start_session"] != str(spec.holdout_first_session)
+        or holdout["end_session"] != str(spec.holdout_last_session)
+        or experiment["universe_policy"] != spec.universe_policy
+        or experiment["procedure_frozen"] is not True
+    ):
+        raise ValueError("Lifecycle holdout/universe policy differs from the freeze")
+    first = date.fromisoformat(research["first_evaluation_session"])
+    last = date.fromisoformat(research["last_evaluation_session"])
+    if (
+        str(first) != research["first_evaluation_session"]
+        or str(last) != research["last_evaluation_session"]
+    ):
+        raise ValueError("Lifecycle research dates must be exact ISO labels")
+    if experiment["phase"] == "development":
+        guard_development_range(frozen, first_session=first, last_session=last)
+    elif experiment["phase"] == "final_holdout":
+        _verify_claim(frozen)
+        if first != spec.holdout_first_session or last != spec.holdout_last_session:
+            raise ValueError(
+                "Final lifecycle bundle must cover the entire frozen holdout"
+            )
+    else:
+        raise ValueError(
+            "Frozen lifecycle research requires development or final_holdout"
+        )
+    strategy = research["strategy"]
+    if strategy not in spec.comparison_strategies:
+        raise ValueError("Lifecycle comparison strategy was not declared in the freeze")
+    metadata = research["provenance"]["metadata"]
+    if strategy == "subset":
+        selection = {
+            "method": spec.selection_method,
+            "subset_size": spec.subset_size,
+            "candidate_score_budget": spec.candidate_score_budget,
+            "training_observations": spec.training_observations,
+        }
+    else:
+        selection = {
+            "method": COMPARISON_METHODS[strategy],
+            "subset_size": None,
+            "candidate_score_budget": 0,
+            "training_observations": spec.training_observations,
+        }
+    if (
+        _json(metadata.get("selection")) != _json(selection)
+        or metadata.get("frozen_evaluation_sha256") != frozen.fingerprint
+        or metadata.get("synthetic_data") is not spec.synthetic_data
+        or metadata.get("accounting_contract") != spec.accounting_contract
+        or metadata.get("history_policy") != spec.history_policy
+    ):
+        raise ValueError(
+            "Lifecycle selection/source/accounting policy differs from freeze"
+        )
+    _text(research["run_id"], "run_id")
+    capital = _number(research["initial_capital"], "initial_capital")
+    cap = _number(research["max_weight"], "max_weight")
+    cost = _number(research["cost_bps_per_side"], "cost_bps_per_side")
+    if (
+        research["assets"] != list(spec.asset_ids)
+        or research["calendar"] != spec.calendar
+        or research["currency"] != "USD"
+        or capital != spec.initial_capital
+        or cap != spec.max_weight
+        or cost not in spec.cost_bps_per_side
+    ):
+        raise ValueError("Lifecycle research settings differ from frozen procedure")
+    if (
+        "lockfile" in frozen.artifacts
+        and research["software"]["lockfile_sha256"]
+        != frozen.artifacts["lockfile"]["sha256"]
+    ):
+        raise ValueError("Lifecycle software lockfile differs from frozen source")
+    _fields(
+        research["sha256"],
+        {"manifest.json", "selection-audit.json", "lifecycle-history.json"},
+        "Lifecycle research checksum inventory",
+    )
+    for name, expected in research["sha256"].items():
+        _checksum(expected, f"research sha256[{name}]")
+        if _digest(_inside(bundle_path, name)) != expected:
+            raise ValueError(f"Lifecycle research checksum mismatch: {name}")
+    source_hashes = research["provenance"]["source_sha256"]
+    for name in ("selection-audit.json", "lifecycle-history.json"):
+        if source_hashes.get(name) != research["sha256"][name]:
+            raise ValueError("Lifecycle retained source hashes differ from provenance")
+    bundle = load_lifecycle_bundle(bundle_path)
+    manifest = bundle.manifest
+    for field in (
+        "run_id",
+        "currency",
+        "assets",
+        "calendar",
+        "initial_capital",
+        "cost_bps_per_side",
+        "max_weight",
+    ):
+        if manifest[field] != research[field]:
+            raise ValueError(f"Lifecycle native/research {field} mismatch")
+    if (
+        manifest["schema_version"] != 2
+        or manifest["kind"] != "portfolio-lifecycle-bundle"
+        or manifest["bankruptcy_policy"] != BANKRUPTCY_POLICY
+        or manifest["synthetic_data"] is not spec.synthetic_data
+        or manifest["description"] != research["provenance"]["description"]
+        or manifest["sessions"][0] != research["valuation_start_session"]
+        or manifest["sessions"][1] != research["first_evaluation_session"]
+        or manifest["sessions"][-1] != research["last_evaluation_session"]
+    ):
+        raise ValueError(
+            "Lifecycle native accounting/date policy differs from research"
+        )
+    return bundle

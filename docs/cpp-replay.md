@@ -4,6 +4,11 @@ The native engine is now available beneath a Python validation/invocation layer.
 It implements holdings, drift, delayed target execution and self-financing costs.
 It does not choose stocks, estimate statistics, optimize weights or download data.
 
+The separate [lifecycle v2 interface](lifecycle-replay.md) adds explicit listing,
+suspension marks, terminal cash payouts/losses and absorbing bankruptcy through
+the same `replay` command. The v1 research workflow described below keeps its
+original input requirements and ledger headers.
+
 ## Build and run
 
 ```bash

@@ -16,6 +16,7 @@ from portfolio_lab.replay import load_cpp_result, run_cpp
 from portfolio_lab.research.comparison import baseline_metrics
 from portfolio_lab.research.eligibility import EligibilityEvent, EligibilityLedger
 from portfolio_lab.research.evaluation import (
+    EvaluationSpec,
     FrozenEvaluation,
     claim_holdout,
     guard_development_range,
@@ -272,6 +273,7 @@ def _schedule(
     frozen: FrozenEvaluation,
     panel: pd.DataFrame,
     ledger: EligibilityLedger,
+    strategy: str = "subset",
 ) -> SelectionSchedule:
     spec = frozen.specification
     return generate_selection_schedule(
@@ -281,10 +283,108 @@ def _schedule(
         valuation_start_session=config.valuation_start_session,
         first_evaluation_session=config.first_evaluation_session,
         last_evaluation_session=config.last_evaluation_session,
-        subset_size=spec.subset_size,
-        candidate_score_budget=spec.candidate_score_budget,
+        subset_size=spec.subset_size if strategy == "subset" else None,
+        candidate_score_budget=spec.candidate_score_budget
+        if strategy == "subset"
+        else 0,
         max_weight=spec.max_weight,
+        strategy=strategy,
     )
+
+
+def _matrix(spec: EvaluationSpec) -> list[tuple[str, float, str]]:
+    """Keep legacy cost-only paths; a declared strategy matrix gets explicit names."""
+    rows = []
+    for strategy in spec.comparison_strategies:
+        for index, cost in enumerate(spec.cost_bps_per_side):
+            name = f"cost-{index:03d}"
+            if len(spec.comparison_strategies) > 1:
+                name = f"{strategy}-{name}"
+            rows.append((strategy, cost, name))
+    return rows
+
+
+def _schedules(
+    config: ExperimentConfig,
+    frozen: FrozenEvaluation,
+    panel: pd.DataFrame,
+    ledger: EligibilityLedger,
+) -> dict[str, SelectionSchedule]:
+    schedules = {}
+    for strategy in frozen.specification.comparison_strategies:
+        schedule = _schedule(config, frozen, panel, ledger, strategy)
+        # Comparisons share decision dates and candidate eligibility, not the
+        # subset's chosen securities. Fail instead of silently comparing dates.
+        if schedules:
+            reference = next(iter(schedules.values()))
+            if len(schedule.signals) != len(reference.signals):
+                raise ValueError("Comparison schedules have different signal counts")
+            for actual, expected in zip(
+                schedule.signals, reference.signals, strict=True
+            ):
+                if (
+                    actual.signal_session != expected.signal_session
+                    or actual.execution_session != expected.execution_session
+                    or actual.eligibility != expected.eligibility
+                    or actual.selection.training_start_session
+                    != expected.selection.training_start_session
+                    or actual.selection.training_end_session
+                    != expected.selection.training_end_session
+                ):
+                    raise ValueError("Comparison schedules are not matched")
+        schedules[strategy] = schedule
+    return schedules
+
+
+def _metric_row(
+    spec: EvaluationSpec, strategy: str, cost: float, name: str, values: dict
+) -> dict:
+    row = {"run": name, "cost_bps_per_side": float(cost), **values}
+    if len(spec.comparison_strategies) > 1:
+        row = {"strategy": strategy, **row}
+    return row
+
+
+def _panel_identity(source: Path, panel: pd.DataFrame) -> None:
+    """Bind each cell's entire retained history to the frozen root input.
+
+    Matching decision audits alone cannot detect changed evaluation returns
+    after the last signal. Require identical canonical source-panel bytes too.
+    """
+    expected = panel.to_csv(float_format="%.17g").encode()
+    if _read(source / "selection-training-panel.csv") != expected:
+        raise ValueError("Selection panel differs from frozen experiment input")
+
+
+def _result_version(spec: EvaluationSpec) -> int:
+    return 2 if len(spec.comparison_strategies) > 1 else 1
+
+
+def _summary(
+    config: ExperimentConfig,
+    frozen: FrozenEvaluation,
+    rows: list[dict],
+    schedule: SelectionSchedule,
+    evaluation_sessions: int,
+) -> dict:
+    spec = frozen.specification
+    record = {
+        "schema_version": _result_version(spec),
+        "run_id": config.run_id,
+        "phase": config.phase,
+        "frozen_evaluation_sha256": frozen.fingerprint,
+        "synthetic_data": spec.synthetic_data,
+        "universe_policy": spec.universe_policy,
+        "primary_metrics": list(spec.primary_metrics),
+        "metrics": rows,
+        "asset_count": len(spec.asset_ids),
+        "subset_size": spec.subset_size,
+        "signal_count": len(schedule.signals),
+        "evaluation_sessions": evaluation_sessions,
+    }
+    if _result_version(spec) == 2:
+        record["comparison_strategies"] = list(spec.comparison_strategies)
+    return record
 
 
 def _software(frozen: FrozenEvaluation, inventory: dict[str, str]) -> dict:
@@ -316,8 +416,23 @@ def run_experiment(
 ) -> ExperimentResult:
     """Run every frozen cost setting; publish success only after every guard."""
     config_bytes = _read(config_path)
+    request = _read_json(config_bytes)
+    if (
+        isinstance(request, dict)
+        and type(request.get("schema_version")) is int
+        and request["schema_version"] == 2
+    ):
+        # The explicit request version selects its accounting contract. Keep
+        # the original complete-panel path and result formats unchanged.
+        from portfolio_lab.lifecycle_experiment import run_lifecycle_experiment
+
+        return run_lifecycle_experiment(
+            config_path, executable=executable, output=output
+        )
     config = _config(config_bytes, config_path.resolve().parent)
     frozen = load_frozen_evaluation(config.frozen_evaluation)
+    if frozen.specification.accounting_contract != "complete_panel_v1":
+        raise ValueError("Lifecycle accounting requires experiment request schema 2")
     _check_range(config, frozen)  # Before current artifacts or input observations.
     executable = executable.resolve(strict=True)
     inventory = _runtime_inventory(executable, frozen)
@@ -327,13 +442,13 @@ def run_experiment(
         _bound_file(config.returns_file, frozen)
     output.mkdir(parents=True, exist_ok=False)
     status = {
-        "schema_version": 1,
+        "schema_version": _result_version(frozen.specification),
         "kind": "portfolio-experiment-result",
         "success": False,
         "error": None,
         "stage": "gating",
         "processed_runs": 0,
-        "expected_runs": len(frozen.specification.cost_bps_per_side),
+        "expected_runs": len(_matrix(frozen.specification)),
         "config_sha256": _digest(config_bytes),
         "frozen_evaluation_sha256": frozen.fingerprint,
         "sha256": {},
@@ -369,14 +484,14 @@ def run_experiment(
         ledger = _ledger(snapshots["eligibility.json"], frozen)
         groups = _groups(snapshots["issuer-groups.json"], spec.asset_ids)
         status["stage"] = "selection"
-        schedule = _schedule(config, frozen, panel, ledger)
+        schedules = _schedules(config, frozen, panel, ledger)
         software = _software(frozen, inventory)
         sources = {}
         for path in sorted(inputs.iterdir()):
             sources[str(path.resolve())] = _digest(path.read_bytes())
         rows = []
-        for index, cost in enumerate(spec.cost_bps_per_side):
-            name = f"cost-{index:03d}"
+        for strategy, cost, name in _matrix(spec):
+            schedule = schedules[strategy]
             directory = output / name
             directory.mkdir()
             status["stage"] = f"{name}:bundle"
@@ -412,6 +527,7 @@ def run_experiment(
             write_selection_bundle(schedule, panel, bundle_path, settings=settings)
             validate_frozen_bundle(frozen.directory, bundle_path)
             validate_selection_bundle(bundle_path)
+            _panel_identity(bundle_path, panel)
             status["stage"] = f"{name}:native_replay"
             result = run_cpp(
                 bundle_path,
@@ -427,22 +543,11 @@ def run_experiment(
                 initial_capital=spec.initial_capital,
                 issuer_groups=groups,
             )
-            rows.append({"run": name, "cost_bps_per_side": float(cost), **values})
+            rows.append(_metric_row(spec, strategy, cost, name, values))
             status["processed_runs"] += 1
-        summary = {
-            "schema_version": 1,
-            "run_id": config.run_id,
-            "phase": config.phase,
-            "frozen_evaluation_sha256": frozen.fingerprint,
-            "synthetic_data": spec.synthetic_data,
-            "universe_policy": spec.universe_policy,
-            "primary_metrics": list(spec.primary_metrics),
-            "metrics": rows,
-            "asset_count": len(spec.asset_ids),
-            "subset_size": spec.subset_size,
-            "signal_count": len(schedule.signals),
-            "evaluation_sessions": len(result.equity),
-        }
+        summary = _summary(
+            config, frozen, rows, schedules["subset"], len(result.equity)
+        )
         (output / "summary.json").write_bytes(_json(summary))
         pd.DataFrame(rows).to_csv(
             output / "comparison.csv", index=False, float_format="%.17g"
@@ -472,6 +577,14 @@ def load_experiment_result(directory: Path) -> ExperimentResult:
     procedure and its declared artifacts available for this verification.
     """
     status = _read_json(_read(directory / "status.json"))
+    if (
+        isinstance(status, dict)
+        and type(status.get("schema_version")) is int
+        and status["schema_version"] == 3
+    ):
+        from portfolio_lab.lifecycle_experiment import load_lifecycle_experiment_result
+
+        return load_lifecycle_experiment_result(directory)
     _fields(
         status,
         {
@@ -490,7 +603,7 @@ def load_experiment_result(directory: Path) -> ExperimentResult:
     )
     if (
         type(status["schema_version"]) is not int
-        or status["schema_version"] != 1
+        or status["schema_version"] not in (1, 2)
         or status["kind"] != "portfolio-experiment-result"
         or status["success"] is not True
         or status["error"] is not None
@@ -532,6 +645,10 @@ def load_experiment_result(directory: Path) -> ExperimentResult:
     ) != _read(frozen.directory / "manifest.json"):
         raise ValueError("Experiment frozen procedure identity mismatch")
     spec = frozen.specification
+    if status["schema_version"] != _result_version(spec):
+        raise ValueError(
+            "Experiment result version differs from frozen strategy matrix"
+        )
     for name, path in (
         ("eligibility.json", config.eligibility_file),
         ("issuer-groups.json", config.issuer_groups_file),
@@ -550,20 +667,21 @@ def load_experiment_result(directory: Path) -> ExperimentResult:
     if (
         type(status["expected_runs"]) is not int
         or type(status["processed_runs"]) is not int
-        or status["expected_runs"] != len(spec.cost_bps_per_side)
+        or status["expected_runs"] != len(_matrix(spec))
         or status["processed_runs"] != status["expected_runs"]
     ):
         raise ValueError("Incomplete frozen experiment matrix")
     panel = _returns(_read(inputs / "returns.csv"), config, spec.asset_ids)
     ledger = _ledger(_read(inputs / "eligibility.json"), frozen)
     groups = _groups(_read(inputs / "issuer-groups.json"), spec.asset_ids)
-    schedule = _schedule(config, frozen, panel, ledger)
+    schedules = _schedules(config, frozen, panel, ledger)
     rows = []
-    for index, cost in enumerate(spec.cost_bps_per_side):
-        name = f"cost-{index:03d}"
+    for strategy, cost, name in _matrix(spec):
+        schedule = schedules[strategy]
         source = directory / name / "bundle"
         bundle = validate_frozen_bundle(frozen.directory, source)
         validate_selection_bundle(source)
+        _panel_identity(source, panel)
         if bundle.manifest["cost_bps_per_side"] != cost:
             raise ValueError("Experiment matrix cost/order mismatch")
         result = load_cpp_result(directory / name / "replay")
@@ -583,22 +701,11 @@ def load_experiment_result(directory: Path) -> ExperimentResult:
             initial_capital=spec.initial_capital,
             issuer_groups=groups,
         )
-        rows.append({"run": name, "cost_bps_per_side": float(cost), **values})
+        rows.append(_metric_row(spec, strategy, cost, name, values))
     summary = _read_json(_read(directory / "summary.json"))
-    expected_summary = {
-        "schema_version": 1,
-        "run_id": config.run_id,
-        "phase": config.phase,
-        "frozen_evaluation_sha256": frozen.fingerprint,
-        "synthetic_data": spec.synthetic_data,
-        "universe_policy": spec.universe_policy,
-        "primary_metrics": list(spec.primary_metrics),
-        "metrics": rows,
-        "asset_count": len(spec.asset_ids),
-        "subset_size": spec.subset_size,
-        "signal_count": len(schedule.signals),
-        "evaluation_sessions": len(result.equity),
-    }
+    expected_summary = _summary(
+        config, frozen, rows, schedules["subset"], len(result.equity)
+    )
     if _json(summary) != _json(expected_summary):
         raise ValueError("Experiment summary does not reproduce from validated outputs")
     expected_csv = pd.DataFrame(rows).to_csv(index=False, float_format="%.17g").encode()

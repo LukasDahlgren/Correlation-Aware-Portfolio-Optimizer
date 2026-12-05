@@ -10,6 +10,114 @@ Explore how stocks move together, construct diversified portfolios, and test whe
 
 ## Current progress and next task
 
+**Lifecycle-aware guarded research integration (2026-10-22):** the normal
+experiment command now accepts explicit lifecycle histories through request
+schema 2, accounting/history/strategy freezes through schema 3, and complete
+schema-3 result matrices. Known-at eligibility is combined with an active
+decision state and exactly 252 consecutive ordinary returns. Null prelisting,
+first-close and terminal cells remain unavailable; missing active marks fail
+instead of becoming exclusions. Known candidates retain counts/reasons, and
+unknown future identities are absent from earlier candidate audits.
+
+All three methods share decision dates, training windows and the eligible pool.
+Audited export regenerates the complete source history, ledger, decisions,
+native-v2 observation slice, initial states and all targets. Frozen policy gates
+precede observation loading; one final claim covers every strategy/cost. Native
+four-ledger reconciliation and entering-held safety allow explicit net terminal
+settlements but reject unsupported known exits or unavailable actual trading.
+Whole-matrix source/audit/accounting failures cannot publish a successful summary.
+
+Saved verification binds full canonical histories to frozen root inputs,
+recomputes every metric and verifies the entire root input provenance inventory.
+An execution-origin record preserves original absolute source keys while allowing
+a result directory to be copied. Lifecycle metrics include bankruptcy in
+growth/drawdown/volatility; concentration uses funded sessions only. Default v1
+metric behavior and original freeze/request formats stay unchanged.
+
+The documented `data/lifecycle-experiment-demo/` ->
+`runs/lifecycle-experiment-demo/` has five invented IDs: IPO moves from 248 to 252
+training returns, NEW remains history-ineligible, OLD renames then settles at 0.4,
+and CORE_A suspends/resumes before a later signal. Six strategy/cost runs share
+the same inputs and dates. All final-period tests use invented 2024 observations;
+actual reserved 2025 data and real pilot artifacts remain untouched. See
+[contract](contracts/lifecycle-research-v1.md) and
+[usage](docs/lifecycle-experiments.md).
+
+Verification: **917 Python tests pass** (one calendar performance warning).
+The complete-matrix and bankruptcy cases also pass with the sanitizer engine;
+the documented six-run demo and its saved-result verification pass.
+The [historical-source assessment](docs/historical-source-feasibility.md) records
+the remaining access, availability and terminal-payment timing decisions.
+
+**Lifecycle accounting groundwork (2026-10-22):** separate lifecycle replay v2
+now supports explicit prelisting nulls, first listing closes, source-supported
+suspension marks, fee-free net settlement payouts/losses and an absorbing zero
+bankruptcy convention. Stable IDs cannot be resurrected; missing/unknown marks
+or settlements fail. Positive targets require an active signal close and funded
+execution close. A full rebalance that would trade a suspended holding fails
+without partial fills or free exits. Terminal cashflows replace the entire final
+interval and are not also applied as ordinary returns/dividends.
+
+Python validates and snapshots the explicit v2 accounting bundle, C++ carries
+holdings/cash and solves fees, then Python independently reconciles all four
+ledgers. Settlement rows retain entering exposure, net factor, proceeds and
+source reference even for unheld securities. Exact zero equity cancels later
+targets with zero-notional `bankrupt_cancelled` rows and no new capital; later
+returns are zero by explicit convention. V2 represents target-budget cash
+explicitly, with only the documented fee-root allowance on its comparison with
+actual cashflows. Real budget residuals stay cash. V1 behavior/headers remain
+unchanged; the normal `replay` command dispatches by bundle kind.
+
+`data/lifecycle-demo/` -> `runs/lifecycle-demo/` is the documented invented
+January 2024 example: initial OLD/STABLE 500 each, suspended OLD 550, net payout 220,
+new IPO/STABLE 335 each, IPO 368.5 then terminal loss, final STABLE 335. No market
+download, real historical claim, procedure freeze or holdout opening is involved.
+See [contract](contracts/lifecycle-replay-v2.md) and
+[usage](docs/lifecycle-replay.md). At this accounting checkpoint the research
+adapter was separate; the newer integration above now connects it end to end.
+
+Verification: all **812 Python tests pass**, including 96 new lifecycle cases
+(62 input/reconciliation unit cases, six independent-oracle cases and 28 native
+integration cases). All 28 native lifecycle cases also pass with ASan/UBSan;
+Release and sanitizer CTest both pass2/2. Existing v1 native integrations remain
+green. The documented CLI demo and saved replay verify; Ruff lint/format and diff
+checks pass. No dependencies, market inputs, reserved observations or historical
+results changed. All data and generated runs remain local/ignored.
+
+**Matched dynamic-eligibility comparison groundwork (2026-10-22):** the normal
+experiment command now runs an explicitly frozen ordered strategy × cost matrix:
+subset selection, equal weighting over all eligible candidates and full-eligible
+Ledoit–Wolf minimum variance. They share known-at eligibility, 252-return windows,
+decision/execution sessions, full-panel order, capital, cap and costs. Baselines
+do not reuse K or fabricate greedy searches; equal weighting has no estimator or
+optimizer diagnostics. Each method retains regenerable audits, source panels and
+complete native ledgers. Unsupported baseline held exits invalidate the entire
+comparison, even when subset replay succeeds.
+
+`EvaluationSpec.comparison_strategies` defaults to the original `("subset",)`
+schema-1 policy. A new explicit matrix creates a schema-2 freeze/result; existing
+artifacts stay unchanged. One final claim covers all declared strategies/costs,
+with no omission or second claim per method. Saved verification checks each
+cell's intended method and recomputes every metric. Every complete retained panel
+must also match the frozen root input, closing the case where unchanged decision
+audits alone miss changed evaluation returns after the final signal.
+
+The documented `data/matched-experiment-demo/` ->
+`runs/matched-experiment-demo/` fixture uses four invented securities, three
+eligible per decision, K=2 and zero/10bps: six matched runs. No market tuning,
+real historical-source claim or actual reserved-data evaluation is involved.
+The complete-panel/return >-1 research limit remains. Lifecycle accounting has
+since been implemented and connected to guarded research above.
+See [docs/experiments.md](docs/experiments.md).
+
+Verification: all **716 Python tests pass** (52 new), including all strategy/cost
+ledgers against the independent reference, baseline-only held exits, future-data
+isolation, incomplete matrices, strict versioned freeze policies, strategy swaps
+and coherent altered-source outputs. The six-run CLI/parity test also passes
+with the sanitizer engine. The documented demo and saved-result verification
+pass; Ruff lint/format and diff checks pass. No dependencies or C++ source
+changed. Real pilot artifacts and reserved observations remain untouched.
+
 **Completed guarded offline experiment command (2026-10-21):**
 `portfolio-lab experiment --config ... --engine ... --output NEW_DIRECTORY`
 now composes frozen-procedure gating, historical eligibility, training-only subset
@@ -59,9 +167,10 @@ apply only decision-known announcements through execution, and retain reasons.
 Held-position guards block missing/invalid returns, unsupported exits/delistings
 and unavailable trading. Symbol changes keep the same security ID. Membership
 removal permits a normal later sale; it never deletes an existing holding.
-Conflicting effective assertions fail. Phase 4's **real historical source and
-terminal-accounting gate remains incomplete**: synthetic evidence is not a
-point-in-time vendor dataset, and no real source has been selected/acquired.
+Conflicting effective assertions fail. Phase 4's **real historical source gate
+remains incomplete**: lifecycle-aware research integration is implemented, but
+synthetic evidence is not a point-in-time vendor dataset, and no real source has
+been selected/acquired.
 
 `research/selection.py` implements the explicitly declared engineering method
 `greedy_mean_absolute_pearson_v1`: seed the lowest mean absolute peer correlation,
@@ -340,14 +449,17 @@ real historical evidence and final evaluation remain separate gates.
 backtesting/testing foundation before performance tuning. Keep the frozen 30
 securities, existing AAPL/MSFT artifacts and reserved 2025 holdout unchanged.
 
-**Next concrete task: versioned listing/exit accounting groundwork.**
-Specify how return availability, newly listed securities, held exits, terminal
-losses/payouts and tradability are represented, then implement small synthetic
-examples through Python validation and C++ ledger parity. Preserve v1 complete-
-panel behavior and reject unsupported cases until the extension is explicit;
-do not invent prelisting returns, grant free exits or replace surviving assets.
-The normal offline command is now available for testing that future extension.
-No market tuning or reserved-data evaluation is needed for this groundwork.
+**Next concrete task: select an accessible historical source and its format.**
+The implementation checks and source-documentation assessment are recorded in
+[historical-source feasibility](docs/historical-source-feasibility.md). Real
+source access remains unconfirmed. After that decision, implement a development-only
+adapter with explicit identities, availability, missing-code and payment timing
+mappings; verify IPO, rename, suspension and terminal-event cases. Separate
+supported cases from unknown/vendor-delayed records and unsupported corporate
+actions. Do not acquire reserved observations, consume the actual final claim or
+tune the frozen pilot during this work.
+Real evaluation requires an explicit source/procedure decision after development;
+synthetic correctness evidence does not resolve that research gate.
 
 **Separate research gate: Phase 4 historical-source feasibility.**
 As-of membership, permanent identities/symbol changes, listings/suspensions,
@@ -383,11 +495,11 @@ remain to be established; do not freeze a strategy from the two-stock diagnostic
 
 **Remaining work and blockers:** the market pilot is frozen and source-replay
 verified, and the Phase 3 broader baseline comparison is complete. Historical
-source evidence and terminal accounting remain the gates for real retrospective
+source evidence and supported vendor/outcome coverage remain gates for real retrospective
 eligibility; the mechanics and synthetic selection/freeze integration are implemented. Current directory data cannot support historical
 membership or delisting claims; broader data usage rights need separate review.
-Offline orchestration is implemented; lifecycle contract decisions are the next
-engineering gate.
+Offline orchestration, explicit lifecycle accounting and lifecycle-aware research
+adapters are implemented; real source feasibility is the next research gate.
 The reference's continuous accounting and future-return isolation are verified
 on synthetic inputs; native accounting, output parsing/status and the replay CLI
 are now implemented, along with guarded offline orchestration and descriptive

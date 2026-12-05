@@ -23,8 +23,14 @@ from portfolio_lab.research.eligibility import (
     validate_held_assets,
 )
 from portfolio_lab.research.selection import (
+    EQUAL_WEIGHT_METHOD,
+    EQUAL_WEIGHT_STRATEGY,
+    FULL_MIN_VARIANCE_METHOD,
+    FULL_MIN_VARIANCE_STRATEGY,
     SELECTION_METHOD,
+    SUBSET_STRATEGY,
     StockSelection,
+    select_eligible_baseline,
     select_stock_set,
 )
 from portfolio_lab.research.walk_forward import TRAINING_OBSERVATIONS, _validate_returns
@@ -55,11 +61,12 @@ class SelectionSchedule:
     valuation_start_session: pd.Timestamp
     first_evaluation_session: pd.Timestamp
     last_evaluation_session: pd.Timestamp
-    subset_size: int
+    subset_size: int | None
     candidate_score_budget: int
     max_weight: float
     ledger: EligibilityLedger
     signals: tuple[SelectionSignal, ...]
+    strategy: str = SUBSET_STRATEGY
 
 
 def generate_selection_schedule(
@@ -70,9 +77,10 @@ def generate_selection_schedule(
     valuation_start_session: date,
     first_evaluation_session: date,
     last_evaluation_session: date,
-    subset_size: int,
+    subset_size: int | None,
     candidate_score_budget: int,
     max_weight: float = 1.0,
+    strategy: str = SUBSET_STRATEGY,
 ) -> SelectionSchedule:
     """Select at the initial close and true XNYS month ends, executing next close.
 
@@ -80,7 +88,23 @@ def generate_selection_schedule(
     at execution uses only events already known at that decision. The entire
     fixed panel must be finite, complete and greater than -100%; no filling or
     candidate replacement occurs on failure. Future observations never enter fits.
+    Baselines use all eligible assets and require subset_size=None and a zero
+    candidate-score budget; they never reuse K or greedy-search diagnostics.
     """
+    if strategy not in (
+        SUBSET_STRATEGY,
+        EQUAL_WEIGHT_STRATEGY,
+        FULL_MIN_VARIANCE_STRATEGY,
+    ):
+        raise ValueError(f"Unknown selection strategy: {strategy}")
+    if strategy != SUBSET_STRATEGY and (
+        subset_size is not None
+        or type(candidate_score_budget) is not int
+        or candidate_score_budget != 0
+    ):
+        raise ValueError(
+            "Baselines require subset_size=None and candidate_score_budget=0"
+        )
     _validate_returns(returns)
     if not isinstance(ledger, EligibilityLedger):
         raise ValueError("ledger must be an EligibilityLedger")
@@ -132,14 +156,23 @@ def generate_selection_schedule(
             raise ValueError(
                 f"Eligible assets absent from fixed panel: {sorted(unknown)}"
             )
-        selection = select_stock_set(
-            training,
-            decision_session=session.date(),
-            eligible_assets=eligibility.eligible_asset_ids,
-            subset_size=subset_size,
-            candidate_score_budget=candidate_score_budget,
-            max_weight=max_weight,
-        )
+        if strategy == SUBSET_STRATEGY:
+            selection = select_stock_set(
+                training,
+                decision_session=session.date(),
+                eligible_assets=eligibility.eligible_asset_ids,
+                subset_size=subset_size,
+                candidate_score_budget=candidate_score_budget,
+                max_weight=max_weight,
+            )
+        else:
+            selection = select_eligible_baseline(
+                training,
+                decision_session=session.date(),
+                eligible_assets=eligibility.eligible_asset_ids,
+                strategy=strategy,
+                max_weight=max_weight,
+            )
         signals.append(SelectionSignal(session, execution, eligibility, selection))
     return SelectionSchedule(
         calendar,
@@ -152,6 +185,7 @@ def generate_selection_schedule(
         float(max_weight),
         ledger,
         tuple(signals),
+        strategy,
     )
 
 
@@ -181,10 +215,32 @@ def _record(value: Any) -> Any:
     return value
 
 
+def _method(strategy: str) -> str:
+    methods = {
+        SUBSET_STRATEGY: SELECTION_METHOD,
+        EQUAL_WEIGHT_STRATEGY: EQUAL_WEIGHT_METHOD,
+        FULL_MIN_VARIANCE_STRATEGY: FULL_MIN_VARIANCE_METHOD,
+    }
+    if strategy not in methods:
+        raise ValueError(f"Unknown selection strategy: {strategy}")
+    return methods[strategy]
+
+
+def _strategy(method: str) -> str:
+    for strategy in (
+        SUBSET_STRATEGY,
+        EQUAL_WEIGHT_STRATEGY,
+        FULL_MIN_VARIANCE_STRATEGY,
+    ):
+        if _method(strategy) == method:
+            return strategy
+    raise ValueError(f"Unknown selection method: {method}")
+
+
 def _audit(schedule: SelectionSchedule) -> dict:
     return {
         "schema_version": 1,
-        "method": SELECTION_METHOD,
+        "method": _method(schedule.strategy),
         "calendar": schedule.calendar,
         "assets": list(schedule.assets),
         "valuation_start_session": str(schedule.valuation_start_session.date()),
@@ -227,6 +283,7 @@ def write_selection_bundle(
         subset_size=schedule.subset_size,
         candidate_score_budget=schedule.candidate_score_budget,
         max_weight=schedule.max_weight,
+        strategy=schedule.strategy,
     )
     audit = _json_bytes(_audit(schedule))
     if audit != _json_bytes(_audit(regenerated)):
@@ -266,7 +323,7 @@ def write_selection_bundle(
     source_csv = returns.to_csv(float_format="%.17g").encode()
     provenance["source_sha256"]["selection-training-panel.csv"] = _hash(source_csv)
     provenance["metadata"]["selection"] = {
-        "method": SELECTION_METHOD,
+        "method": _method(schedule.strategy),
         "subset_size": schedule.subset_size,
         "candidate_score_budget": schedule.candidate_score_budget,
         "training_observations": TRAINING_OBSERVATIONS,
@@ -337,6 +394,7 @@ def validate_selection_bundle(directory: Path) -> RunBundle:
         subset_size=audit["subset_size"],
         candidate_score_budget=audit["candidate_score_budget"],
         max_weight=audit["max_weight"],
+        strategy=_strategy(audit["method"]),
     )
     if _json_bytes(audit) != _json_bytes(_audit(regenerated)):
         raise ValueError("Selection audit does not reproduce from retained sources")

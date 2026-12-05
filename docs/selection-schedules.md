@@ -9,7 +9,7 @@ is needed.
 
 `generate_selection_schedule(returns, *, ledger, calendar,
 valuation_start_session, first_evaluation_session, last_evaluation_session,
-subset_size, candidate_score_budget, max_weight=1.0)` returns a
+subset_size, candidate_score_budget, max_weight=1.0, strategy="subset")` returns a
 `SelectionSchedule`. Dates are Python dates; the panel uses canonical stable
 security IDs and timezone-free XNYS session labels. The initial decision is at
 the valuation close. Later decisions occur at actual exchange month ends; a
@@ -25,6 +25,18 @@ history or failed estimator/optimizer stops the schedule; there is no fallback
 portfolio. Targets contain every fixed-panel asset, with explicit zero weights
 for unselected assets. Membership removal changes later targets and permits
 ordinary sales; it does not remove existing holdings or historical returns.
+
+For matched baselines, pass `strategy="equal_weight"` or
+`strategy="full_min_variance"`, `subset_size=None` and
+`candidate_score_budget=0`. Each baseline uses all decision-known eligible
+securities, with the same dates, latest 252 returns, cap and canonical full-panel
+asset order. Equal weighting assigns 1/N, retaining no invented covariance,
+optimizer or search scores. Full minimum variance retains its all-eligible
+Ledoit–Wolf fit and optimizer diagnostics. Neither baseline applies the subset's
+K. Unsupported strategies or noncanonical baseline K/budget inputs fail.
+Audited bundle regeneration and entering-held-position safety apply equally to
+these schedules; [the experiment command](experiments.md) compares them only
+when the complete strategy matrix was explicitly frozen beforehand.
 
 ## Export and native replay
 

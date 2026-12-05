@@ -81,6 +81,25 @@ opens the fixed procedure's declared cost matrix, not a search over alternatives
 Reproducible verification of already saved outputs is different from opening a
 new claim. These local files cannot prevent a person bypassing the API.
 
+## Explicit matched strategy matrix
+
+`EvaluationSpec.comparison_strategies` defaults to `("subset",)`. That default
+retains the original schema-1 serialized fields and implicit subset-only policy.
+Declare `("subset", "equal_weight", "full_min_variance")` before execution to
+freeze the matched comparison in a schema-2 manifest. The tuple must be nonempty,
+unique, contain only supported strategies and start with `subset`. It controls
+the entire strategy × cost matrix under one whole-period claim; it is not a
+holdout-driven method search. Schema 1 rejects the new field; schema 2 requires
+the explicit array. Older records are never rewritten.
+
+Full-eligible baselines use the same known-at eligibility and 252-session windows
+as subset selection. Their exact method identifiers are
+`equal_weight_eligible_v1` and `full_eligible_ledoit_wolf_min_variance_v1`, with
+`subset_size=null`, candidate-score budget `0` and training count `252` in bundle
+metadata. A baseline cannot be accepted under an undeclared subset-only freeze.
+K/search budget continue to govern the subset procedure only. The command runs
+all declared cells and publishes no partial successful comparison.
+
 ## Bind research bundles and native outputs
 
 Use the selection-schedule writer's caller-supplied `RunSettings` to declare:
@@ -131,6 +150,17 @@ The invented holdout is in 2024; no real reserved 2025 data is used.
 
 
 ## Guarded command
+
+Lifecycle research additionally declares
+`accounting_contract="lifecycle_v2"` and
+`history_policy="ordinary_252_session_close_v1"`. This creates a schema-3 freeze
+with explicit strategies. Schemas 1/2 omit these new fields and retain implicit
+complete-panel policies; a mixed pair or migration through an old request fails.
+`validate_frozen_lifecycle_bundle` reads `research.json` and checks phase/claims
+before opening history or native observations, then binds settings and sources.
+The normal schema-2 experiment request composes that gate with history-eligibility
+audits, native-v2 replay and complete matrix acceptance. See
+[the lifecycle guide](lifecycle-experiments.md).
 
 The normal [experiment command](experiments.md) now composes these safeguards with
 selection-source regeneration, native accounting and entering-held-position
